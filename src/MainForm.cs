@@ -79,8 +79,8 @@ namespace GitHubReleaseMonitor
             _cards = new Dictionary<string, RepoCard>();
             _balloonRepoIds = new List<string>();
 
-            AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.None;
             Text = WindowTitle;
             Icon = AppIcon.Large;
             FormBorderStyle = FormBorderStyle.None;
@@ -346,6 +346,10 @@ namespace GitHubReleaseMonitor
 
         private void OnMainLoad(object sender, EventArgs e)
         {
+            if (Theme.ScaleFactor > 1.01f)
+            {
+                Scale(new SizeF(Theme.ScaleFactor, Theme.ScaleFactor));
+            }
             ClampToWorkingArea();
             if (!_suppressAutoStart)
             {

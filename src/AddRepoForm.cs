@@ -41,8 +41,8 @@ namespace GitHubReleaseMonitor
             _originalSlug = editing == null ? "" : editing.Slug;
 
             SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
-            AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -213,6 +213,11 @@ namespace GitHubReleaseMonitor
                 else _nameBox.Focus();
                 _nameBox.SelectAll();
             };
+
+            if (Theme.ScaleFactor > 1.01f)
+            {
+                Scale(new SizeF(Theme.ScaleFactor, Theme.ScaleFactor));
+            }
         }
 
         private void TrySave()

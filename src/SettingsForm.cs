@@ -49,8 +49,8 @@ namespace GitHubReleaseMonitor
             _settings = config.Settings.Clone();
             _token = config.GithubToken ?? "";
 
-            AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -203,6 +203,11 @@ namespace GitHubReleaseMonitor
             tabs.SelectedIndex = 0;
             UpdateCustomIntervalVisibility();
             UpdateProxyFields();
+
+            if (Theme.ScaleFactor > 1.01f)
+            {
+                Scale(new SizeF(Theme.ScaleFactor, Theme.ScaleFactor));
+            }
         }
 
         protected override void OnLoad(EventArgs e)
