@@ -19,7 +19,7 @@ namespace GitHubReleaseMonitor
         private bool _pressed;
         private ButtonKind _kind = ButtonKind.Secondary;
         private Color _surfaceColor = Theme.Card;
-        private int _radius = 6;
+        private int _radius = Theme.S(6);
 
         public RoundedButton()
         {
@@ -236,8 +236,8 @@ namespace GitHubReleaseMonitor
                 Width = 0;
                 return;
             }
-            int width = TextRenderer.MeasureText(_pillText, Font).Width + 16;
-            Width = Math.Min(Math.Max(width, 30), 220);
+            int width = TextRenderer.MeasureText(_pillText, Font).Width + Theme.S(16);
+            Width = Math.Min(Math.Max(width, Theme.S(30)), Theme.S(220));
         }
     }
 
@@ -279,9 +279,9 @@ namespace GitHubReleaseMonitor
             Graphics graphics = pevent.Graphics;
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-            int trackWidth = 32;
-            int trackHeight = 18;
-            int trackX = Width - trackWidth - 2;
+            int trackHeight = Math.Max(Theme.S(12), Height - Theme.S(6));
+            int trackWidth = (int)Math.Round(trackHeight * 32.0 / 18.0);
+            int trackX = Width - trackWidth - Theme.S(2);
             int trackY = (Height - trackHeight) / 2;
             Rectangle track = new Rectangle(trackX, trackY, trackWidth, trackHeight);
 
@@ -301,8 +301,8 @@ namespace GitHubReleaseMonitor
                 }
             }
 
-            int knobSize = 14;
-            int knobX = _checked ? track.Right - knobSize - 2 : track.X + 2;
+            int knobSize = (int)Math.Round(trackHeight * 14.0 / 18.0);
+            int knobX = _checked ? track.Right - knobSize - Theme.S(2) : track.X + Theme.S(2);
             int knobY = track.Y + (track.Height - knobSize) / 2;
             using (SolidBrush brush = new SolidBrush(Enabled ? Color.White : Theme.Faint))
             {
@@ -312,7 +312,7 @@ namespace GitHubReleaseMonitor
             if (!string.IsNullOrEmpty(Text))
             {
                 TextRenderer.DrawText(graphics, Text, Font,
-                    new Rectangle(0, 0, trackX - 4, Height),
+                    new Rectangle(0, 0, trackX - Theme.S(4), Height),
                     Enabled ? Theme.Muted : Theme.Faint,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
                     TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
@@ -440,7 +440,7 @@ namespace GitHubReleaseMonitor
             if (_hover)
             {
                 Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
-                using (GraphicsPath path = Theme.RoundedRect(rect, 6))
+                using (GraphicsPath path = Theme.RoundedRect(rect, Theme.S(6)))
                 {
                     using (SolidBrush brush = new SolidBrush(_hoverBackground))
                     {
@@ -490,11 +490,14 @@ namespace GitHubReleaseMonitor
             }
 
             graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            graphics.DrawImage(AppIcon.Bitmap32, new Rectangle(22, 16, 32, 32));
+            graphics.DrawImage(AppIcon.Bitmap32, new Rectangle(Theme.S(22), Theme.S(16),
+                Theme.S(32), Theme.S(32)));
 
-            TextRenderer.DrawText(graphics, AppInfo.Name, _titleFont, new Point(66, 11), Theme.Text,
+            TextRenderer.DrawText(graphics, AppInfo.Name, _titleFont,
+                new Point(Theme.S(66), Theme.S(11)), Theme.Text,
                 TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(graphics, _subtitle, _subtitleFont, new Point(67, 36), Theme.Muted,
+            TextRenderer.DrawText(graphics, _subtitle, _subtitleFont,
+                new Point(Theme.S(67), Theme.S(36)), Theme.Muted,
                 TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
         }
 
@@ -562,7 +565,8 @@ namespace GitHubReleaseMonitor
             _title.Text = L10n.T("empty.title");
             _subtitle.Text = L10n.T("empty.subtitle");
             _addButton.Text = L10n.T("common.addRepo");
-            _addButton.Width = L10n.IsEnglish ? 136 : 124;
+            int buttonWidth = L10n.IsEnglish ? 136 : 124;
+            _addButton.Width = IsHandleCreated ? Theme.S(buttonWidth) : buttonWidth;
             _addButton.Left = Math.Max(0, (Width - _addButton.Width) / 2);
         }
 
@@ -573,7 +577,7 @@ namespace GitHubReleaseMonitor
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
             Rectangle card = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = Theme.RoundedRect(card, 10))
+            using (GraphicsPath path = Theme.RoundedRect(card, Theme.S(10)))
             {
                 using (SolidBrush brush = new SolidBrush(Color.White))
                 {
@@ -586,21 +590,31 @@ namespace GitHubReleaseMonitor
             }
 
             int centerX = Width / 2;
-            int iconY = Height / 2 - 108;
+            int iconSize = Theme.S(56);
+            int iconY = Height / 2 - Theme.S(108);
             graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            graphics.DrawImage(AppIcon.Bitmap64, new Rectangle(centerX - 28, iconY, 56, 56));
+            graphics.DrawImage(AppIcon.Bitmap64,
+                new Rectangle(centerX - iconSize / 2, iconY, iconSize, iconSize));
         }
 
         protected override void OnResize(EventArgs eventargs)
         {
             base.OnResize(eventargs);
-            int labelWidth = Math.Min(Math.Max(Width - 80, 200), 440);
+            int labelWidth = Math.Min(Math.Max(Width - Theme.S(80), Theme.S(200)), Theme.S(440));
             int centerX = Width / 2;
             int centerY = Height / 2;
+            int gap = Theme.S(8);
+            int titleHeight = Math.Max(Theme.S(28), _title.Height);
+            int subtitleHeight = Math.Max(Theme.S(22), _subtitle.Height);
+            int buttonHeight = _addButton.Height;
+            int totalHeight = titleHeight + gap + subtitleHeight + Theme.S(12) + buttonHeight;
+            int top = centerY - totalHeight / 2;
 
-            _title.SetBounds(centerX - labelWidth / 2, centerY - 44, labelWidth, 28);
-            _subtitle.SetBounds(centerX - labelWidth / 2, centerY - 14, labelWidth, 22);
-            _addButton.SetBounds(centerX - _addButton.Width / 2, centerY + 18, _addButton.Width, _addButton.Height);
+            _title.SetBounds(centerX - labelWidth / 2, top, labelWidth, titleHeight);
+            _subtitle.SetBounds(centerX - labelWidth / 2, _title.Bottom + gap, labelWidth,
+                subtitleHeight);
+            _addButton.SetBounds(centerX - _addButton.Width / 2, _subtitle.Bottom + Theme.S(12),
+                _addButton.Width, buttonHeight);
         }
     }
 }

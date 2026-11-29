@@ -196,7 +196,7 @@ namespace GitHubReleaseMonitor
                 using (SolidBrush brush = new SolidBrush(_statusDotColor))
                 {
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    e.Graphics.FillEllipse(brush, 24, 23, 7, 7);
+                    e.Graphics.FillEllipse(brush, Theme.S(24), Theme.S(23), Theme.S(7), Theme.S(7));
                 }
             };
             _statusBar.Resize += delegate { LayoutStatusBar(); };
@@ -276,7 +276,6 @@ namespace GitHubReleaseMonitor
             EnableWindowDrag(_statusBar);
             EnableWindowDrag(_emptyView);
 
-            RebuildCards();
             ApplyLanguage();
 
             KeyDown += OnMainKeyDown;
@@ -355,6 +354,10 @@ namespace GitHubReleaseMonitor
 
             LoadLastCheckTime();
             _loaded = true;
+            LayoutHeaderButtons();
+            LayoutToolbar();
+            LayoutStatusBar();
+            RebuildCards();
             _timer.Start();
 
             if (_config.Settings.CheckOnStartup && EnabledRepoCount() > 0 && !_paused)
@@ -457,7 +460,8 @@ namespace GitHubReleaseMonitor
 
             _listTitle.Text = L10n.T("main.title");
             _addButton.Text = L10n.T("common.addRepo");
-            _addButton.Width = L10n.IsEnglish ? 122 : 112;
+            int addWidth = L10n.IsEnglish ? 122 : 112;
+            _addButton.Width = _loaded ? Theme.S(addWidth) : addWidth;
             _emptyView.ApplyLanguage();
 
             foreach (RepoCard card in _cards.Values)
@@ -598,6 +602,9 @@ namespace GitHubReleaseMonitor
                     : L10n.T("main.trayUpdate");
                 _trayUpdateItem.ForeColor = _appUpdateAvailable ? Theme.Red : SystemColors.ControlText;
             }
+
+            // The label width changes with the check state; keep it right-aligned.
+            if (_loaded) LayoutHeaderButtons();
             LayoutHeaderButtons();
         }
 
@@ -617,20 +624,22 @@ namespace GitHubReleaseMonitor
 
         private void LayoutHeaderButtons()
         {
-            if (_header == null) return;
-            int right = _header.ClientSize.Width - 18;
-            _closeButton.SetBounds(right - 38, 16, 38, 32);
-            _minimizeButton.SetBounds(_closeButton.Left - 4 - 38, 16, 38, 32);
-            _settingsButton.SetBounds(_minimizeButton.Left - 8 - 38, 16, 38, 32);
-            _languageButton.SetBounds(_settingsButton.Left - 10 - _languageButton.Width, 18,
-                _languageButton.Width, _languageButton.Height);
+            if (!_loaded || _header == null) return;
+            int right = _header.ClientSize.Width - Theme.S(18);
+            _closeButton.SetBounds(right - Theme.S(38), Theme.S(16), Theme.S(38), Theme.S(32));
+            _minimizeButton.SetBounds(_closeButton.Left - Theme.S(4) - Theme.S(38), Theme.S(16),
+                Theme.S(38), Theme.S(32));
+            _settingsButton.SetBounds(_minimizeButton.Left - Theme.S(8) - Theme.S(38), Theme.S(16),
+                Theme.S(38), Theme.S(32));
+            _languageButton.SetBounds(_settingsButton.Left - Theme.S(10) - _languageButton.Width,
+                Theme.S(18), _languageButton.Width, _languageButton.Height);
 
             if (_versionLabel == null || _updateDot == null)
             {
                 return;
             }
 
-            int rightEdge = _languageButton.Left - 12;
+            int rightEdge = _languageButton.Left - Theme.S(12);
             int versionY = _languageButton.Top + (_languageButton.Height - _versionLabel.Height) / 2;
             int dotY = _languageButton.Top + (_languageButton.Height - _updateDot.Height) / 2;
 
@@ -638,7 +647,8 @@ namespace GitHubReleaseMonitor
             {
                 _updateDot.SetBounds(rightEdge - _updateDot.Width, dotY,
                     _updateDot.Width, _updateDot.Height);
-                _versionLabel.Location = new Point(_updateDot.Left - 4 - _versionLabel.Width, versionY);
+                _versionLabel.Location = new Point(_updateDot.Left - Theme.S(4) - _versionLabel.Width,
+                    versionY);
             }
             else
             {
@@ -648,20 +658,22 @@ namespace GitHubReleaseMonitor
 
         private void LayoutToolbar()
         {
-            if (_toolbar == null) return;
+            if (!_loaded || _toolbar == null) return;
             int right = _toolbar.ClientSize.Width;
-            _addButton.SetBounds(right - _addButton.Width, 2, _addButton.Width, _addButton.Height);
-            _listCount.Location = new Point(_listTitle.Right + 10, 10);
+            _addButton.SetBounds(right - _addButton.Width, Theme.S(2),
+                _addButton.Width, _addButton.Height);
+            _listCount.Location = new Point(_listTitle.Right + Theme.S(10), Theme.S(10));
         }
 
         private void LayoutStatusBar()
         {
-            if (_statusBar == null) return;
-            _checkButton.SetBounds(_statusBar.ClientSize.Width - 24 - _checkButton.Width, 11,
-                _checkButton.Width, _checkButton.Height);
-            int rateRight = _checkButton.Left - 16;
-            _rateLabel.Location = new Point(rateRight - _rateLabel.Width, 20);
-            _statusLabel.SetBounds(36, 17, Math.Max(160, _rateLabel.Left - 48), 20);
+            if (!_loaded || _statusBar == null) return;
+            _checkButton.SetBounds(_statusBar.ClientSize.Width - Theme.S(24) - _checkButton.Width,
+                Theme.S(11), _checkButton.Width, _checkButton.Height);
+            int rateRight = _checkButton.Left - Theme.S(16);
+            _rateLabel.Location = new Point(rateRight - _rateLabel.Width, Theme.S(20));
+            _statusLabel.SetBounds(Theme.S(36), Theme.S(17),
+                Math.Max(Theme.S(160), _rateLabel.Left - Theme.S(48)), Theme.S(20));
         }
 
         private void RebuildCards()
@@ -695,14 +707,14 @@ namespace GitHubReleaseMonitor
             _layingOutCards = true;
             try
             {
-                int width = Math.Max(320, _listPanel.ClientSize.Width - 2);
+                int width = Math.Max(Theme.S(320), _listPanel.ClientSize.Width - Theme.S(2));
                 int top = 0;
                 foreach (RepoConfig repo in _config.Repos)
                 {
                     RepoCard card;
                     if (!_cards.TryGetValue(repo.Id, out card)) continue;
                     card.SetBounds(0, top, width, card.Height);
-                    top += card.Height + 10;
+                    top += card.Height + Theme.S(10);
                 }
             }
             finally
@@ -768,7 +780,6 @@ namespace GitHubReleaseMonitor
             {
                 _listCount.Text = L10n.F(total == 1 ? "main.countOne" : "main.count", total);
             }
-            _listCount.Location = new Point(_listTitle.Right + 10, 10);
         }
 
         private void UpdateStatusBar()
@@ -1361,6 +1372,7 @@ namespace GitHubReleaseMonitor
             }
             Show();
             Activate();
+            LayoutHeaderButtons();
             try
             {
                 NativeMethods.SetForegroundWindow(Handle);

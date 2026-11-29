@@ -37,7 +37,7 @@ namespace GitHubReleaseMonitor
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor |
                      ControlStyles.ResizeRedraw, true);
             BackColor = Color.Transparent;
-            Height = 114;
+            Height = Theme.S(114);
 
             _nameLabel = new Label();
             _nameLabel.AutoSize = false;
@@ -63,20 +63,20 @@ namespace GitHubReleaseMonitor
             _metaLabel.ForeColor = Theme.Muted;
 
             _versionPill = new Pill();
-            _versionPill.Height = 21;
+            _versionPill.Height = Theme.S(21);
             _versionPill.Font = Theme.Ui(8F, FontStyle.Bold);
 
             _newPill = new Pill();
             _newPill.Text = "NEW";
             _newPill.Font = Theme.Ui(7.5F, FontStyle.Bold);
-            _newPill.Height = 20;
+            _newPill.Height = Theme.S(20);
             _newPill.FillColor = Theme.OrangeSoft;
             _newPill.PillTextColor = Theme.Orange;
             _newPill.PillBorderColor = ColorTranslator.FromHtml("#FFD8B5");
 
             _openButton = new RoundedButton();
             _openButton.Kind = ButtonKind.Secondary;
-            _openButton.Size = new Size(64, 30);
+            _openButton.Size = Theme.S(64, 30);
             _openButton.SurfaceColor = Color.White;
             _openButton.Click += delegate { Raise(RepoCardAction.OpenRelease); };
 
@@ -84,11 +84,12 @@ namespace GitHubReleaseMonitor
             _moreButton.Text = "⋯";
             _moreButton.Font = Theme.Ui(11F);
             _moreButton.Kind = ButtonKind.Ghost;
-            _moreButton.Size = new Size(30, 30);
+            _moreButton.Size = Theme.S(30, 30);
             _moreButton.SurfaceColor = Color.White;
             _moreButton.Click += delegate { ShowMenu(); };
 
             _enabledSwitch = new ToggleSwitch();
+            _enabledSwitch.Size = Theme.S(76, 24);
             _enabledSwitch.Checked = repo.Enabled;
             _enabledSwitch.CheckedChanged += delegate
             {
@@ -130,7 +131,7 @@ namespace GitHubReleaseMonitor
             _updatingSwitch = false;
 
             _enabledSwitch.Text = L10n.T("card.monitor");
-            _enabledSwitch.Width = L10n.IsEnglish ? 88 : 76;
+            _enabledSwitch.Width = Theme.S(L10n.IsEnglish ? 88 : 76);
             _enabledSwitch.AccessibleName = L10n.T("card.monitorAccessible");
             _openButton.AccessibleName = L10n.T("card.openAccessible");
             _moreButton.AccessibleName = L10n.T("card.moreActions");
@@ -239,32 +240,40 @@ namespace GitHubReleaseMonitor
                 return;
             }
 
-            int right = Width - 20;
-            _openButton.SetBounds(right - _openButton.Width, 17, _openButton.Width, _openButton.Height);
-            _moreButton.SetBounds(_openButton.Left - 8 - _moreButton.Width, 17, _moreButton.Width, _moreButton.Height);
-            _enabledSwitch.SetBounds(right - _enabledSwitch.Width, 72, _enabledSwitch.Width, _enabledSwitch.Height);
+            int right = Width - Theme.S(20);
+            _openButton.SetBounds(right - _openButton.Width, Theme.S(17),
+                _openButton.Width, _openButton.Height);
+            _moreButton.SetBounds(_openButton.Left - Theme.S(8) - _moreButton.Width, Theme.S(17),
+                _moreButton.Width, _moreButton.Height);
+            _enabledSwitch.SetBounds(right - _enabledSwitch.Width, Theme.S(72),
+                _enabledSwitch.Width, _enabledSwitch.Height);
 
             int actionsLeft = _moreButton.Left;
             int nameWidth;
             if (_newPill.Visible)
             {
-                _newPill.SetBounds(actionsLeft - 10 - _newPill.Width, 19, _newPill.Width, _newPill.Height);
-                nameWidth = _newPill.Left - 10 - 20;
+                _newPill.SetBounds(actionsLeft - Theme.S(10) - _newPill.Width, Theme.S(19),
+                    _newPill.Width, _newPill.Height);
+                nameWidth = _newPill.Left - Theme.S(10) - Theme.S(20);
             }
             else
             {
-                nameWidth = actionsLeft - 20 - 16;
+                nameWidth = actionsLeft - Theme.S(20) - Theme.S(16);
             }
-            _nameLabel.SetBounds(20, 15, Math.Max(80, nameWidth), 25);
-            _slugLabel.SetBounds(20, 41, Math.Max(80, _moreButton.Left - 20 - 12), 19);
+            _nameLabel.SetBounds(Theme.S(20), Theme.S(15), Math.Max(Theme.S(80), nameWidth),
+                Theme.S(25));
+            _slugLabel.SetBounds(Theme.S(20), Theme.S(41),
+                Math.Max(Theme.S(80), _moreButton.Left - Theme.S(20) - Theme.S(12)), Theme.S(19));
 
-            int metaLeft = 20;
+            int metaLeft = Theme.S(20);
             if (_versionPill.Visible)
             {
-                _versionPill.SetBounds(20, 74, _versionPill.Width, _versionPill.Height);
-                metaLeft = _versionPill.Right + 10;
+                _versionPill.SetBounds(Theme.S(20), Theme.S(74), _versionPill.Width,
+                    _versionPill.Height);
+                metaLeft = _versionPill.Right + Theme.S(10);
             }
-            _metaLabel.SetBounds(metaLeft, 75, Math.Max(80, _enabledSwitch.Left - 12 - metaLeft), 20);
+            _metaLabel.SetBounds(metaLeft, Theme.S(75),
+                Math.Max(Theme.S(80), _enabledSwitch.Left - Theme.S(12) - metaLeft), Theme.S(20));
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -274,7 +283,7 @@ namespace GitHubReleaseMonitor
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
             Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = Theme.RoundedRect(rect, 10))
+            using (GraphicsPath path = Theme.RoundedRect(rect, Theme.S(10)))
             {
                 using (SolidBrush brush = new SolidBrush(Color.White))
                 {
@@ -290,7 +299,8 @@ namespace GitHubReleaseMonitor
             {
                 using (SolidBrush brush = new SolidBrush(Theme.Orange))
                 {
-                    graphics.FillRectangle(brush, 1, 22, 3, Height - 45);
+                    graphics.FillRectangle(brush, Theme.S(1), Theme.S(22), Theme.S(3),
+                        Height - Theme.S(45));
                 }
             }
         }
@@ -321,11 +331,11 @@ namespace GitHubReleaseMonitor
             markRead.Click += delegate { Raise(RepoCardAction.MarkRead); };
 
             ToolStripMenuItem edit = new ToolStripMenuItem(L10n.T("card.menuEdit"));
-            edit.Click += delegate { Raise(RepoCardAction.Edit); };
+            edit.Click += delegate { InvokeAfterMenuCloses(RepoCardAction.Edit); };
 
             ToolStripMenuItem delete = new ToolStripMenuItem(L10n.T("card.menuDelete"));
             delete.ForeColor = Theme.Red;
-            delete.Click += delegate { Raise(RepoCardAction.Delete); };
+            delete.Click += delegate { InvokeAfterMenuCloses(RepoCardAction.Delete); };
 
             menu.Items.Add(openRelease);
             menu.Items.Add(openRepo);
@@ -334,8 +344,62 @@ namespace GitHubReleaseMonitor
             menu.Items.Add(edit);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(delete);
-            menu.Closed += delegate { menu.Dispose(); };
-            menu.Show(_moreButton, new Point(0, _moreButton.Height + 2));
+
+            // Disposing inside Closed is too early: WinForms is still finishing
+            // the drop-down close and will touch the menu again. Post the dispose
+            // to the form so it runs after the close has fully completed.
+            menu.Closed += delegate { DisposeMenuLater(menu); };
+            menu.Show(_moreButton, new Point(0, _moreButton.Height + Theme.S(2)));
+        }
+
+        private void DisposeMenuLater(ContextMenuStrip menu)
+        {
+            if (menu == null || menu.IsDisposed) return;
+            Form owner = FindForm();
+            if (owner == null || !owner.IsHandleCreated || owner.IsDisposed) return;
+            try
+            {
+                owner.BeginInvoke((MethodInvoker)delegate
+                {
+                    if (!menu.IsDisposed) menu.Dispose();
+                });
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        /// <summary>
+        /// The edit/delete actions rebuild the whole card list. Let the context menu
+        /// finish closing first, otherwise its native window can outlive the owner
+        /// control and crash the app.
+        /// </summary>
+        private void InvokeAfterMenuCloses(RepoCardAction action)
+        {
+            if (IsDisposed) return;
+            try
+            {
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    if (!IsDisposed) Raise(action);
+                });
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+                Raise(action);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && _toolTip != null)
+            {
+                _toolTip.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 }

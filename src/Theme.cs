@@ -7,6 +7,39 @@ namespace GitHubReleaseMonitor
 {
     internal static class Theme
     {
+        private static float _scale = 1f;
+
+        public static float ScaleFactor
+        {
+            get { return _scale; }
+        }
+
+        public static void InitializeDpi()
+        {
+            try
+            {
+                using (Graphics graphics = Graphics.FromHwnd(IntPtr.Zero))
+                {
+                    float scale = graphics.DpiX / 96f;
+                    _scale = scale < 1f ? 1f : scale;
+                }
+            }
+            catch
+            {
+                _scale = 1f;
+            }
+        }
+
+        public static int S(int pixels)
+        {
+            return (int)Math.Round(pixels * _scale);
+        }
+
+        public static Size S(int width, int height)
+        {
+            return new Size(S(width), S(height));
+        }
+
         public static readonly Color Background = ColorTranslator.FromHtml("#F6F8FA");
         public static readonly Color Card = Color.White;
         public static readonly Color Border = ColorTranslator.FromHtml("#D0D7DE");

@@ -5,3 +5,6 @@ obj/
 *.pdb
 *.log
 .screenshots/
+video/
+GitHubReleaseMonitor-*.mp4
+GitHubReleaseMonitor-*.png

@@ -21,6 +21,7 @@ namespace GitHubReleaseMonitor
                     return;
                 }
 
+                Theme.InitializeDpi();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
