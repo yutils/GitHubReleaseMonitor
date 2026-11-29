@@ -141,8 +141,10 @@ namespace GitHubReleaseMonitor
 
         public ReleaseLookupResult GetLatestRelease(string owner, string repo, bool includePrerelease)
         {
+            // 30 is enough to skip a run of prereleases/drafts without downloading
+            // the whole release history of large projects.
             string url = "https://api.github.com/repos/" + Uri.EscapeDataString(owner) + "/" +
-                         Uri.EscapeDataString(repo) + "/releases?per_page=10";
+                         Uri.EscapeDataString(repo) + "/releases?per_page=30";
 
             string body;
             int status;

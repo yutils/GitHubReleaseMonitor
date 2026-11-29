@@ -15,6 +15,8 @@ namespace GitHubReleaseMonitor
     public sealed class RepoCheckOutcome
     {
         public string RepoId = "";
+        public string Owner = "";
+        public string Repo = "";
         public ReleaseLookupResult Result;
         public DateTime CheckedAtUtc;
     }
@@ -40,6 +42,8 @@ namespace GitHubReleaseMonitor
                 CheckTarget target = targets[i];
                 RepoCheckOutcome outcome = new RepoCheckOutcome();
                 outcome.RepoId = target.RepoId;
+                outcome.Owner = target.Owner;
+                outcome.Repo = target.Repo;
                 outcome.CheckedAtUtc = DateTime.UtcNow;
 
                 try

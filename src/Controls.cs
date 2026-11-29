@@ -543,7 +543,7 @@ namespace GitHubReleaseMonitor
 
             _addButton = new RoundedButton();
             _addButton.Kind = ButtonKind.Primary;
-            _addButton.Size = new Size(124, 34);
+            _addButton.Size = Theme.S(124, 34);
             _addButton.SurfaceColor = Color.White;
             _addButton.Click += delegate
             {
@@ -566,7 +566,8 @@ namespace GitHubReleaseMonitor
             _subtitle.Text = L10n.T("empty.subtitle");
             _addButton.Text = L10n.T("common.addRepo");
             int buttonWidth = L10n.IsEnglish ? 136 : 124;
-            _addButton.Width = IsHandleCreated ? Theme.S(buttonWidth) : buttonWidth;
+            // EmptyView is created after the form has been DPI-scaled.
+            _addButton.Width = Theme.S(buttonWidth);
             _addButton.Left = Math.Max(0, (Width - _addButton.Width) / 2);
         }
 

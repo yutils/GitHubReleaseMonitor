@@ -177,8 +177,10 @@ namespace GitHubReleaseMonitor
             }
             catch (Exception ex)
             {
-                Log.Error("加密敏感配置失败，将使用明文保存", ex);
-                return plainText;
+                // Never fall back to plaintext: the token and proxy password are
+                // user secrets and must not land in config.json unencrypted.
+                Log.Error("加密敏感配置失败，本次不写入该敏感项", ex);
+                return "";
             }
         }
 
@@ -197,6 +199,25 @@ namespace GitHubReleaseMonitor
                 Log.Error("解密敏感配置失败", ex);
                 return "";
             }
+        }
+    }
+
+    internal static class JsonFile
+    {
+        /// <summary>
+        /// Opens a JSON file while skipping a UTF-8 BOM. DataContractJsonSerializer
+        /// treats a BOM as content ("ï»¿...") and fails to deserialize, which used to
+        /// reset the config when the file was edited by Notepad or PowerShell.
+        /// </summary>
+        public static Stream OpenRead(string path)
+        {
+            byte[] data = File.ReadAllBytes(path);
+            int offset = 0;
+            if (data.Length >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF)
+            {
+                offset = 3;
+            }
+            return new MemoryStream(data, offset, data.Length - offset, false);
         }
     }
 
@@ -229,7 +250,7 @@ namespace GitHubReleaseMonitor
                 Directory.CreateDirectory(BaseDir);
                 if (File.Exists(ConfigPath))
                 {
-                    using (FileStream stream = File.OpenRead(ConfigPath))
+                    using (Stream stream = JsonFile.OpenRead(ConfigPath))
                     {
                         DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(AppConfig));
                         config = serializer.ReadObject(stream) as AppConfig;

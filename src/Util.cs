@@ -217,6 +217,9 @@ namespace GitHubReleaseMonitor
         [DllImport("user32.dll")]
         public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
+        [DllImport("user32.dll")]
+        public static extern bool DestroyIcon(IntPtr hIcon);
+
         [DllImport("dwmapi.dll")]
         public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
@@ -301,7 +304,18 @@ namespace GitHubReleaseMonitor
                                 graphics.FillEllipse(red, x, y, dot, dot);
                             }
                         }
-                        _unread = Icon.FromHandle(bitmap.GetHicon());
+                        IntPtr iconHandle = bitmap.GetHicon();
+                        try
+                        {
+                            using (Icon temporary = Icon.FromHandle(iconHandle))
+                            {
+                                _unread = (Icon)temporary.Clone();
+                            }
+                        }
+                        finally
+                        {
+                            NativeMethods.DestroyIcon(iconHandle);
+                        }
                     }
                 }
                 catch (Exception ex)

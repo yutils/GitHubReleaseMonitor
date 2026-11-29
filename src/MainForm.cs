@@ -26,10 +26,12 @@ namespace GitHubReleaseMonitor
         private readonly Panel _toolbar;
         private readonly Label _listTitle;
         private readonly Label _listCount;
+        private readonly RoundedButton _importButton;
+        private readonly RoundedButton _exportButton;
         private readonly RoundedButton _addButton;
         private readonly Panel _listHost;
         private readonly Panel _listPanel;
-        private readonly EmptyView _emptyView;
+        private EmptyView _emptyView;
 
         private readonly Panel _statusBar;
         private readonly Label _statusLabel;
@@ -57,6 +59,7 @@ namespace GitHubReleaseMonitor
         private bool _checkOnFinish;
         private bool _loaded;
         private bool _layingOutCards;
+        private bool _wasMinimized;
         private bool _trayShowsUnread;
         private bool _appUpdateChecking;
         private bool _appUpdateAvailable;
@@ -147,6 +150,20 @@ namespace GitHubReleaseMonitor
             _listCount.ForeColor = Theme.Muted;
             _listCount.Location = new Point(0, 10);
 
+            _importButton = new RoundedButton();
+            _importButton.Text = L10n.T("main.import");
+            _importButton.Kind = ButtonKind.Secondary;
+            _importButton.SurfaceColor = Theme.Background;
+            _importButton.Size = new Size(68, 32);
+            _importButton.Click += delegate { ImportRepoList(); };
+
+            _exportButton = new RoundedButton();
+            _exportButton.Text = L10n.T("main.export");
+            _exportButton.Kind = ButtonKind.Secondary;
+            _exportButton.SurfaceColor = Theme.Background;
+            _exportButton.Size = new Size(68, 32);
+            _exportButton.Click += delegate { ExportRepoList(); };
+
             _addButton = new RoundedButton();
             _addButton.Text = L10n.T("common.addRepo");
             _addButton.Kind = ButtonKind.Primary;
@@ -156,6 +173,8 @@ namespace GitHubReleaseMonitor
 
             _toolbar.Controls.Add(_listTitle);
             _toolbar.Controls.Add(_listCount);
+            _toolbar.Controls.Add(_importButton);
+            _toolbar.Controls.Add(_exportButton);
             _toolbar.Controls.Add(_addButton);
             _toolbar.Resize += delegate { LayoutToolbar(); };
 
@@ -169,12 +188,7 @@ namespace GitHubReleaseMonitor
             _listPanel.AutoScroll = true;
             _listPanel.Resize += delegate { RelayoutCards(); };
 
-            _emptyView = new EmptyView();
-            _emptyView.Dock = DockStyle.Fill;
-            _emptyView.AddRequested += delegate { AddRepo(); };
-
             _listHost.Controls.Add(_listPanel);
-            _listHost.Controls.Add(_emptyView);
 
             _content.Controls.Add(_listHost);
             _content.Controls.Add(_toolbar);
@@ -274,7 +288,6 @@ namespace GitHubReleaseMonitor
             EnableWindowDrag(_listHost);
             EnableWindowDrag(_listPanel);
             EnableWindowDrag(_statusBar);
-            EnableWindowDrag(_emptyView);
 
             ApplyLanguage();
 
@@ -301,6 +314,26 @@ namespace GitHubReleaseMonitor
         {
             base.OnHandleCreated(e);
             NativeMethods.TryEnableRoundedCorners(Handle);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+
+            if (WindowState == FormWindowState.Minimized)
+            {
+                _wasMinimized = true;
+                return;
+            }
+
+            if (_wasMinimized && WindowState == FormWindowState.Normal)
+            {
+                _wasMinimized = false;
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    if (!IsDisposed && !Disposing) ResetListScroll();
+                });
+            }
         }
 
         protected override void WndProc(ref Message m)
@@ -358,6 +391,7 @@ namespace GitHubReleaseMonitor
 
             LoadLastCheckTime();
             _loaded = true;
+            CreateEmptyView();
             LayoutHeaderButtons();
             LayoutToolbar();
             LayoutStatusBar();
@@ -463,10 +497,16 @@ namespace GitHubReleaseMonitor
             _closeButton.AccessibleName = L10n.T("common.closeToTray");
 
             _listTitle.Text = L10n.T("main.title");
+            _importButton.Text = L10n.T("main.import");
+            _exportButton.Text = L10n.T("main.export");
+            _importButton.AccessibleName = L10n.T("main.importTooltip");
+            _exportButton.AccessibleName = L10n.T("main.exportTooltip");
+            _toolTip.SetToolTip(_importButton, L10n.T("main.importTooltip"));
+            _toolTip.SetToolTip(_exportButton, L10n.T("main.exportTooltip"));
             _addButton.Text = L10n.T("common.addRepo");
             int addWidth = L10n.IsEnglish ? 122 : 112;
             _addButton.Width = _loaded ? Theme.S(addWidth) : addWidth;
-            _emptyView.ApplyLanguage();
+            if (_emptyView != null) _emptyView.ApplyLanguage();
 
             foreach (RepoCard card in _cards.Values)
             {
@@ -666,6 +706,10 @@ namespace GitHubReleaseMonitor
             int right = _toolbar.ClientSize.Width;
             _addButton.SetBounds(right - _addButton.Width, Theme.S(2),
                 _addButton.Width, _addButton.Height);
+            _exportButton.SetBounds(_addButton.Left - Theme.S(8) - _exportButton.Width, Theme.S(2),
+                _exportButton.Width, _exportButton.Height);
+            _importButton.SetBounds(_exportButton.Left - Theme.S(8) - _importButton.Width, Theme.S(2),
+                _importButton.Width, _importButton.Height);
             _listCount.Location = new Point(_listTitle.Right + Theme.S(10), Theme.S(10));
         }
 
@@ -700,9 +744,29 @@ namespace GitHubReleaseMonitor
             }
 
             _listPanel.Visible = _config.Repos.Count > 0;
-            _emptyView.Visible = _config.Repos.Count == 0;
+            if (_emptyView != null) _emptyView.Visible = _config.Repos.Count == 0;
             RelayoutCards();
             UpdateAllChrome();
+        }
+
+        private void CreateEmptyView()
+        {
+            if (_emptyView != null) return;
+            _emptyView = new EmptyView();
+            _emptyView.Dock = DockStyle.Fill;
+            _emptyView.AddRequested += delegate { AddRepo(); };
+            _listHost.Controls.Add(_emptyView);
+            _emptyView.ApplyLanguage();
+            EnableWindowDrag(_emptyView);
+        }
+
+        private void ResetListScroll()
+        {
+            if (_listPanel == null || _listPanel.IsDisposed) return;
+            if (WindowState == FormWindowState.Minimized) return;
+            _listPanel.AutoScrollPosition = new Point(0, 0);
+            RelayoutCards();
+            _listPanel.Invalidate(true);
         }
 
         private void RelayoutCards()
@@ -711,14 +775,58 @@ namespace GitHubReleaseMonitor
             _layingOutCards = true;
             try
             {
-                int width = Math.Max(Theme.S(320), _listPanel.ClientSize.Width - Theme.S(2));
+                // AutoScroll shifts the client origin. Lay the cards out in the
+                // unscrolled coordinate system, then restore the scroll offset,
+                // otherwise cards can be placed above/inside the viewport and
+                // leave a large blank area after minimizing or hiding to tray.
+                int scrollY = -_listPanel.AutoScrollPosition.Y;
+                if (scrollY != 0)
+                {
+                    _listPanel.AutoScrollPosition = new Point(0, 0);
+                }
+
+                int gap = Theme.S(10);
+                int contentHeight = 0;
+                int cardCount = 0;
+                foreach (RepoConfig repo in _config.Repos)
+                {
+                    RepoCard card;
+                    if (!_cards.TryGetValue(repo.Id, out card)) continue;
+                    contentHeight += card.Height;
+                    cardCount++;
+                }
+                if (cardCount > 1)
+                {
+                    contentHeight += gap * (cardCount - 1);
+                }
+
+                // Reserve the vertical scrollbar width when it is about to appear.
+                // Otherwise the cards are a scrollbar too wide and a horizontal
+                // scrollbar pops up, which then breaks the vertical scroll layout.
+                bool needsVertical = contentHeight > _listPanel.ClientSize.Height;
+                int reserved = needsVertical && !_listPanel.VerticalScroll.Visible
+                    ? SystemInformation.VerticalScrollBarWidth
+                    : 0;
+                int width = Math.Max(Theme.S(320),
+                    _listPanel.ClientSize.Width - Theme.S(2) - reserved);
+
                 int top = 0;
                 foreach (RepoConfig repo in _config.Repos)
                 {
                     RepoCard card;
                     if (!_cards.TryGetValue(repo.Id, out card)) continue;
                     card.SetBounds(0, top, width, card.Height);
-                    top += card.Height + Theme.S(10);
+                    top += card.Height + gap;
+                }
+
+                // Keep the scrollbar range in sync with the cards. Without this
+                // the thumb can describe a content height that does not exist.
+                _listPanel.AutoScrollMinSize = new Size(0, Math.Max(0, top - gap));
+
+                if (scrollY > 0)
+                {
+                    int maxScroll = Math.Max(0, top - _listPanel.ClientSize.Height);
+                    _listPanel.AutoScrollPosition = new Point(0, Math.Min(scrollY, maxScroll));
                 }
             }
             finally
@@ -783,6 +891,11 @@ namespace GitHubReleaseMonitor
             else
             {
                 _listCount.Text = L10n.F(total == 1 ? "main.countOne" : "main.count", total);
+            }
+
+            if (_exportButton != null)
+            {
+                _exportButton.Enabled = total > 0;
             }
         }
 
@@ -1008,13 +1121,21 @@ namespace GitHubReleaseMonitor
                 RepoConfig repo = FindRepo(outcome.RepoId);
                 if (repo == null) continue;
 
+                // The repository may have been edited while the check was running.
+                // Do not apply a result that belongs to the old owner/repo.
+                if (!string.Equals(repo.Owner, outcome.Owner, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(repo.Repo, outcome.Repo, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 string previousStatus = repo.LastStatus;
                 bool isNew = ApplyOutcome(repo, outcome);
-                if (isNew && repo.Notify)
+                if (isNew && repo.Notify && repo.Enabled)
                 {
                     updates.Add(repo);
                 }
-                if (repo.LastStatus == "error" && previousStatus != "error")
+                if (repo.LastStatus == "error" && previousStatus != "error" && repo.Enabled)
                 {
                     newErrors.Add(repo);
                 }
@@ -1282,6 +1403,81 @@ namespace GitHubReleaseMonitor
             }
         }
 
+        private void ExportRepoList()
+        {
+            if (_config.Repos.Count == 0)
+            {
+                MessageBox.Show(this, L10n.T("main.exportEmpty"), L10n.T("main.exportTitle"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Title = L10n.T("main.exportTitle");
+                dialog.Filter = L10n.T("main.jsonFilter");
+                dialog.DefaultExt = "json";
+                dialog.AddExtension = true;
+                dialog.OverwritePrompt = true;
+                dialog.FileName = ConfigTransfer.DefaultFileName;
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+                try
+                {
+                    ConfigTransfer.Export(dialog.FileName, _config.Repos);
+                    Log.Info("导出仓库列表: " + dialog.FileName);
+                    MessageBox.Show(this,
+                        L10n.F("main.exportDone", _config.Repos.Count, dialog.FileName),
+                        L10n.T("main.exportTitle"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("导出仓库列表失败", ex);
+                    MessageBox.Show(this, L10n.F("main.exportFailed", ex.Message),
+                        L10n.T("main.exportTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
+        private void ImportRepoList()
+        {
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Title = L10n.T("main.importTitle");
+                dialog.Filter = L10n.T("main.jsonFilter");
+                dialog.CheckFileExists = true;
+                dialog.Multiselect = false;
+                dialog.FileName = ConfigTransfer.DefaultFileName;
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+                try
+                {
+                    ConfigImportResult result = ConfigTransfer.Import(dialog.FileName, _config);
+                    if (result.Added > 0)
+                    {
+                        ConfigStore.Save(_config);
+                        RebuildCards();
+                        UpdateAllChrome();
+                        StartCheckOrDefer();
+                    }
+
+                    Log.Info(string.Format("导入仓库列表: {0}，新增 {1}，重复 {2}，无效 {3}",
+                        dialog.FileName, result.Added, result.Duplicates, result.Invalid));
+                    string message = result.Added == 0 && result.Duplicates == 0 && result.Invalid == 0
+                        ? L10n.T("main.importNothing")
+                        : L10n.F("main.importDone", result.Added, result.Duplicates, result.Invalid);
+                    MessageBox.Show(this, message, L10n.T("main.importTitle"),
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("导入仓库列表失败", ex);
+                    MessageBox.Show(this, L10n.F("main.importFailed", ex.Message),
+                        L10n.T("main.importTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
         private void EditRepo(RepoConfig repo)
         {
             using (AddRepoForm dialog = new AddRepoForm(_config, repo))
@@ -1369,6 +1565,7 @@ namespace GitHubReleaseMonitor
         private void ShowMainWindow()
         {
             if (IsDisposed || Disposing) return;
+            bool wasHidden = !Visible;
             ShowInTaskbar = true;
             if (WindowState == FormWindowState.Minimized)
             {
@@ -1383,6 +1580,14 @@ namespace GitHubReleaseMonitor
             }
             catch
             {
+            }
+
+            if (wasHidden)
+            {
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    if (!IsDisposed && !Disposing) ResetListScroll();
+                });
             }
         }
 
