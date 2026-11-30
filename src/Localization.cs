@@ -116,6 +116,12 @@ namespace GitHubReleaseMonitor
             A("main.importDone", "导入完成：新增 {0} 个，跳过 {1} 个重复项，{2} 个无效项。", "Imported {0}, skipped {1} duplicates and {2} invalid entries.");
             A("main.importNothing", "没有可导入的仓库。请确认文件是 GitHubReleaseMonitor_config.json。", "No repositories to import. Make sure the file is GitHubReleaseMonitor_config.json.");
             A("main.importFailed", "导入失败：{0}", "Import failed: {0}");
+            A("main.sort", "排序 ▾", "Sort ▾");
+            A("main.sortUpdated", "最近更新", "Recently updated");
+            A("main.sortNameAsc", "名称 A → Z", "Name A → Z");
+            A("main.sortNameDesc", "名称 Z → A", "Name Z → A");
+            A("main.sortAdded", "添加顺序", "Added order");
+            A("main.sortTooltip", "排序：{0}", "Sort: {0}");
             A("main.checkNow", "立即检查", "Check now");
             A("main.checkingButton", "检查中…", "Checking…");
             A("main.checkingStatus", "正在检查更新…", "Checking for updates…");

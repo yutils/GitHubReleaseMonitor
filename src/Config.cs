@@ -23,6 +23,7 @@ namespace GitHubReleaseMonitor
         [DataMember(Name = "checkOnStartup")] public bool CheckOnStartup = true;
         [DataMember(Name = "notifyOnError")] public bool NotifyOnError = false;
         [DataMember(Name = "language")] public string Language = "zh-CN";
+        [DataMember(Name = "sortMode")] public string SortMode = "updated";
 
         public string ProxyPassword = "";
 
@@ -41,6 +42,7 @@ namespace GitHubReleaseMonitor
             copy.CheckOnStartup = CheckOnStartup;
             copy.NotifyOnError = NotifyOnError;
             copy.Language = Language;
+            copy.SortMode = SortMode;
             return copy;
         }
     }
@@ -132,6 +134,11 @@ namespace GitHubReleaseMonitor
             if (Settings.ProxyUsername == null) Settings.ProxyUsername = "";
             if (Settings.ProxyPasswordProtected == null) Settings.ProxyPasswordProtected = "";
             if (Settings.Language != "en-US") Settings.Language = "zh-CN";
+            if (Settings.SortMode != "updated" && Settings.SortMode != "nameAsc" &&
+                Settings.SortMode != "nameDesc" && Settings.SortMode != "added")
+            {
+                Settings.SortMode = "updated";
+            }
 
             List<RepoConfig> valid = new List<RepoConfig>();
             foreach (RepoConfig repo in Repos)

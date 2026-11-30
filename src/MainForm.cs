@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -26,6 +27,8 @@ namespace GitHubReleaseMonitor
         private readonly Panel _toolbar;
         private readonly Label _listTitle;
         private readonly Label _listCount;
+        private readonly RoundedButton _sortButton;
+        private readonly ContextMenuStrip _sortMenu;
         private readonly RoundedButton _importButton;
         private readonly RoundedButton _exportButton;
         private readonly RoundedButton _addButton;
@@ -150,6 +153,24 @@ namespace GitHubReleaseMonitor
             _listCount.ForeColor = Theme.Muted;
             _listCount.Location = new Point(0, 10);
 
+            _sortButton = new RoundedButton();
+            _sortButton.Text = L10n.T("main.sort");
+            _sortButton.Kind = ButtonKind.Secondary;
+            _sortButton.SurfaceColor = Theme.Background;
+            _sortButton.Size = new Size(76, 32);
+            _sortButton.Click += delegate
+            {
+                UpdateSortMenuChecks();
+                _sortMenu.Show(_sortButton, new Point(0, _sortButton.Height));
+            };
+
+            _sortMenu = new ContextMenuStrip();
+            AddSortMenuItem("updated");
+            AddSortMenuItem("nameAsc");
+            AddSortMenuItem("nameDesc");
+            AddSortMenuItem("added");
+            UpdateSortMenuTexts();
+
             _importButton = new RoundedButton();
             _importButton.Text = L10n.T("main.import");
             _importButton.Kind = ButtonKind.Secondary;
@@ -173,6 +194,7 @@ namespace GitHubReleaseMonitor
 
             _toolbar.Controls.Add(_listTitle);
             _toolbar.Controls.Add(_listCount);
+            _toolbar.Controls.Add(_sortButton);
             _toolbar.Controls.Add(_importButton);
             _toolbar.Controls.Add(_exportButton);
             _toolbar.Controls.Add(_addButton);
@@ -503,6 +525,7 @@ namespace GitHubReleaseMonitor
             _exportButton.AccessibleName = L10n.T("main.exportTooltip");
             _toolTip.SetToolTip(_importButton, L10n.T("main.importTooltip"));
             _toolTip.SetToolTip(_exportButton, L10n.T("main.exportTooltip"));
+            UpdateSortUi();
             _addButton.Text = L10n.T("common.addRepo");
             int addWidth = L10n.IsEnglish ? 122 : 112;
             _addButton.Width = _loaded ? Theme.S(addWidth) : addWidth;
@@ -710,6 +733,8 @@ namespace GitHubReleaseMonitor
                 _exportButton.Width, _exportButton.Height);
             _importButton.SetBounds(_exportButton.Left - Theme.S(8) - _importButton.Width, Theme.S(2),
                 _importButton.Width, _importButton.Height);
+            _sortButton.SetBounds(_importButton.Left - Theme.S(8) - _sortButton.Width, Theme.S(2),
+                _sortButton.Width, _sortButton.Height);
             _listCount.Location = new Point(_listTitle.Right + Theme.S(10), Theme.S(10));
         }
 
@@ -734,7 +759,7 @@ namespace GitHubReleaseMonitor
                 old.Dispose();
             }
 
-            foreach (RepoConfig repo in _config.Repos)
+            foreach (RepoConfig repo in GetSortedRepos())
             {
                 RepoCard card = new RepoCard(repo);
                 card.ActionRequested += OnCardActionRequested;
@@ -747,6 +772,140 @@ namespace GitHubReleaseMonitor
             if (_emptyView != null) _emptyView.Visible = _config.Repos.Count == 0;
             RelayoutCards();
             UpdateAllChrome();
+        }
+
+        private void AddSortMenuItem(string mode)
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem();
+            item.Tag = mode;
+            item.Click += delegate { SetSortMode((string)item.Tag); };
+            _sortMenu.Items.Add(item);
+        }
+
+        private void UpdateSortMenuTexts()
+        {
+            foreach (ToolStripMenuItem item in _sortMenu.Items)
+            {
+                item.Text = SortModeText((string)item.Tag);
+            }
+        }
+
+        private void UpdateSortMenuChecks()
+        {
+            foreach (ToolStripMenuItem item in _sortMenu.Items)
+            {
+                item.Checked = string.Equals((string)item.Tag,
+                    _config.Settings.SortMode, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        private void UpdateSortUi()
+        {
+            _sortButton.Text = L10n.T("main.sort");
+            string tooltip = L10n.F("main.sortTooltip", SortModeText(_config.Settings.SortMode));
+            _sortButton.AccessibleName = tooltip;
+            _toolTip.SetToolTip(_sortButton, tooltip);
+            UpdateSortMenuTexts();
+            UpdateSortMenuChecks();
+        }
+
+        private static string SortModeText(string mode)
+        {
+            switch (mode)
+            {
+                case "nameAsc": return L10n.T("main.sortNameAsc");
+                case "nameDesc": return L10n.T("main.sortNameDesc");
+                case "added": return L10n.T("main.sortAdded");
+                default: return L10n.T("main.sortUpdated");
+            }
+        }
+
+        private void SetSortMode(string mode)
+        {
+            if (mode != "updated" && mode != "nameAsc" && mode != "nameDesc" && mode != "added")
+            {
+                return;
+            }
+            if (string.Equals(_config.Settings.SortMode, mode, StringComparison.OrdinalIgnoreCase))
+            {
+                UpdateSortUi();
+                return;
+            }
+
+            _config.Settings.SortMode = mode;
+            ConfigStore.Save(_config);
+            Log.Info("排序方式: " + mode);
+            RebuildCards();
+            UpdateSortUi();
+        }
+
+        private List<RepoConfig> GetSortedRepos()
+        {
+            List<RepoConfig> repos = new List<RepoConfig>(_config.Repos);
+            string mode = _config.Settings.SortMode;
+
+            if (mode == "nameAsc" || mode == "nameDesc")
+            {
+                int direction = mode == "nameAsc" ? 1 : -1;
+                repos.Sort(delegate(RepoConfig a, RepoConfig b)
+                {
+                    int compare = string.Compare(DisplayName(a), DisplayName(b),
+                        StringComparison.CurrentCultureIgnoreCase);
+                    if (compare == 0)
+                    {
+                        compare = string.Compare(a.Repo ?? "", b.Repo ?? "",
+                            StringComparison.OrdinalIgnoreCase);
+                    }
+                    return compare * direction;
+                });
+            }
+            else if (mode == "updated")
+            {
+                repos.Sort(delegate(RepoConfig a, RepoConfig b)
+                {
+                    int compare = PublishedUtc(b).CompareTo(PublishedUtc(a));
+                    if (compare == 0)
+                    {
+                        compare = string.Compare(DisplayName(a), DisplayName(b),
+                            StringComparison.CurrentCultureIgnoreCase);
+                    }
+                    return compare;
+                });
+            }
+
+            return repos;
+        }
+
+        private string GetOrderSignature()
+        {
+            List<string> ids = new List<string>();
+            foreach (RepoConfig repo in GetSortedRepos())
+            {
+                ids.Add(repo.Id);
+            }
+            return string.Join("|", ids.ToArray());
+        }
+
+        private static string DisplayName(RepoConfig repo)
+        {
+            if (repo == null) return "";
+            if (!string.IsNullOrEmpty(repo.Name)) return repo.Name;
+            return repo.Repo ?? "";
+        }
+
+        private static DateTime PublishedUtc(RepoConfig repo)
+        {
+            if (repo == null || string.IsNullOrEmpty(repo.LatestPublishedAt))
+            {
+                return DateTime.MinValue;
+            }
+            DateTime value;
+            if (DateTime.TryParse(repo.LatestPublishedAt, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out value))
+            {
+                return value;
+            }
+            return DateTime.MinValue;
         }
 
         private void CreateEmptyView()
@@ -785,10 +944,11 @@ namespace GitHubReleaseMonitor
                     _listPanel.AutoScrollPosition = new Point(0, 0);
                 }
 
+                List<RepoConfig> ordered = GetSortedRepos();
                 int gap = Theme.S(10);
                 int contentHeight = 0;
                 int cardCount = 0;
-                foreach (RepoConfig repo in _config.Repos)
+                foreach (RepoConfig repo in ordered)
                 {
                     RepoCard card;
                     if (!_cards.TryGetValue(repo.Id, out card)) continue;
@@ -811,7 +971,7 @@ namespace GitHubReleaseMonitor
                     _listPanel.ClientSize.Width - Theme.S(2) - reserved);
 
                 int top = 0;
-                foreach (RepoConfig repo in _config.Repos)
+                foreach (RepoConfig repo in ordered)
                 {
                     RepoCard card;
                     if (!_cards.TryGetValue(repo.Id, out card)) continue;
@@ -1115,6 +1275,7 @@ namespace GitHubReleaseMonitor
 
             List<RepoConfig> updates = new List<RepoConfig>();
             List<RepoConfig> newErrors = new List<RepoConfig>();
+            string orderBefore = GetOrderSignature();
 
             foreach (RepoCheckOutcome outcome in summary.Outcomes)
             {
@@ -1142,12 +1303,21 @@ namespace GitHubReleaseMonitor
             }
 
             ConfigStore.Save(_config);
-            foreach (RepoCard card in _cards.Values)
+            if (!string.Equals(GetOrderSignature(), orderBefore, StringComparison.Ordinal))
             {
-                card.RefreshView();
+                // A new release changed the requested sort order; rebuild so the
+                // most recently updated repository really moves to the top.
+                RebuildCards();
+            }
+            else
+            {
+                foreach (RepoCard card in _cards.Values)
+                {
+                    card.RefreshView();
+                }
+                UpdateAllChrome();
             }
 
-            UpdateAllChrome();
             ShowCheckResultBalloon(updates, newErrors);
 
             if (_paused)
@@ -1701,6 +1871,7 @@ namespace GitHubReleaseMonitor
                 if (_timer != null) _timer.Dispose();
                 if (_tray != null) _tray.Dispose();
                 if (_trayMenu != null) _trayMenu.Dispose();
+                if (_sortMenu != null) _sortMenu.Dispose();
                 if (_toolTip != null) _toolTip.Dispose();
             }
             base.Dispose(disposing);
