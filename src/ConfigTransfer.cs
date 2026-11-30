@@ -15,15 +15,17 @@ namespace GitHubReleaseMonitor
         [DataMember(Name = "enabled", Order = 4)] public bool Enabled = true;
         [DataMember(Name = "notify", Order = 5)] public bool Notify = true;
         [DataMember(Name = "includePrerelease", Order = 6)] public bool IncludePrerelease = false;
+        [DataMember(Name = "intervalMinutes", Order = 7)] public int IntervalMinutes = 0;
     }
 
     [DataContract]
     internal sealed class ConfigExportFile
     {
         [DataMember(Name = "app", Order = 1)] public string App = "GitHubReleaseMonitor";
-        [DataMember(Name = "version", Order = 2)] public int Version = 1;
+        [DataMember(Name = "version", Order = 2)] public int Version = 2;
         [DataMember(Name = "exportedAt", Order = 3)] public string ExportedAt = "";
-        [DataMember(Name = "repos", Order = 4)] public List<ConfigExportRepo> Repos = new List<ConfigExportRepo>();
+        [DataMember(Name = "defaultIntervalMinutes", Order = 4)] public int DefaultIntervalMinutes = 0;
+        [DataMember(Name = "repos", Order = 5)] public List<ConfigExportRepo> Repos = new List<ConfigExportRepo>();
     }
 
     internal sealed class ConfigImportResult
@@ -31,16 +33,18 @@ namespace GitHubReleaseMonitor
         public int Added;
         public int Duplicates;
         public int Invalid;
+        public bool DefaultIntervalChanged;
     }
 
     internal static class ConfigTransfer
     {
         public const string DefaultFileName = "GitHubReleaseMonitor_config.json";
 
-        public static void Export(string path, IList<RepoConfig> repos)
+        public static void Export(string path, IList<RepoConfig> repos, int defaultIntervalMinutes)
         {
             ConfigExportFile file = new ConfigExportFile();
             file.ExportedAt = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+            file.DefaultIntervalMinutes = defaultIntervalMinutes;
             if (repos != null)
             {
                 foreach (RepoConfig repo in repos)
@@ -54,6 +58,7 @@ namespace GitHubReleaseMonitor
                     item.Enabled = repo.Enabled;
                     item.Notify = repo.Notify;
                     item.IncludePrerelease = repo.IncludePrerelease;
+                    item.IntervalMinutes = repo.IntervalMinutes;
                     file.Repos.Add(item);
                 }
             }
@@ -79,7 +84,18 @@ namespace GitHubReleaseMonitor
             }
 
             ConfigImportResult result = new ConfigImportResult();
-            if (file == null || file.Repos == null) return result;
+            if (file == null) return result;
+
+            // v0.0.6 files carry the default interval. Older files leave it at 0,
+            // so the current setting is kept when upgrading or importing them.
+            if (file.DefaultIntervalMinutes >= 1 && file.DefaultIntervalMinutes <= 1440 &&
+                file.DefaultIntervalMinutes != config.Settings.IntervalMinutes)
+            {
+                config.Settings.IntervalMinutes = file.DefaultIntervalMinutes;
+                result.DefaultIntervalChanged = true;
+            }
+
+            if (file.Repos == null) return result;
 
             foreach (ConfigExportRepo item in file.Repos)
             {
@@ -112,6 +128,9 @@ namespace GitHubReleaseMonitor
                 repoConfig.Enabled = item.Enabled;
                 repoConfig.Notify = item.Notify;
                 repoConfig.IncludePrerelease = item.IncludePrerelease;
+                repoConfig.IntervalMinutes = item.IntervalMinutes >= 1 && item.IntervalMinutes <= 1440
+                    ? item.IntervalMinutes
+                    : 0;
                 repoConfig.ResetTracking();
                 config.Repos.Add(repoConfig);
                 result.Added++;

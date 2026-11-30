@@ -93,8 +93,8 @@ namespace GitHubReleaseMonitor
             A("header.pausedOne", "自动检查已暂停 · 共 {0} 个仓库", "Auto check paused · {0} repository");
             A("header.unread", "{0} 个仓库有新版本 · 共 {1} 个仓库", "{0} repositories with updates · {1} total");
             A("header.unreadOne", "{0} 个仓库有新版本 · 共 {1} 个仓库", "{0} repository with updates · {1} total");
-            A("header.interval", "每 {0}检查一次 · 共 {1} 个仓库", "Every {0} · {1} repositories");
-            A("header.intervalOne", "每 {0}检查一次 · 共 {1} 个仓库", "Every {0} · {1} repository");
+            A("header.interval", "默认每 {0}检查一次 · 共 {1} 个仓库", "Default every {0} · {1} repositories");
+            A("header.intervalOne", "默认每 {0}检查一次 · 共 {1} 个仓库", "Default every {0} · {1} repository");
             A("header.languageToEnglish", "切换到英文", "Switch to English");
             A("header.languageToChinese", "切换到中文", "Switch to Chinese");
 
@@ -174,10 +174,11 @@ namespace GitHubReleaseMonitor
             A("card.moreActions", "更多操作", "More actions");
             A("card.openAccessible", "打开最新 Release", "Open the latest release");
             A("card.monitorAccessible", "启用监听", "Enable monitoring");
-            A("card.moreTooltip", "编辑、标记已读或删除仓库", "Edit, mark as read, or delete");
+            A("card.moreTooltip", "刷新、编辑、标记已读或删除仓库", "Refresh, edit, mark as read, or delete");
             A("card.monitorTooltip", "暂停或恢复监听此仓库", "Pause or resume monitoring");
             A("card.published", "发布于 {0}", "Published {0}");
             A("card.error", "检查失败：{0}", "Check failed: {0}");
+            A("card.menuRefresh", "立即刷新此仓库", "Refresh this repository now");
             A("card.menuOpenRelease", "在浏览器中打开 Release", "Open release in browser");
             A("card.menuOpenRepo", "在 GitHub 打开仓库", "Open repository on GitHub");
             A("card.menuMarkRead", "标记为已读", "Mark as read");
@@ -189,16 +190,16 @@ namespace GitHubReleaseMonitor
 
             A("settings.window", "设置", "Settings");
             A("settings.title", "设置", "Settings");
-            A("settings.subtitle", "调整检查频率、代理与通知方式。", "Configure check interval, proxy, and notifications.");
+            A("settings.subtitle", "调整默认检查频率、代理与通知方式。", "Configure the default check interval, proxy, and notifications.");
             A("settings.tabGeneral", "常规", "General");
             A("settings.tabNetwork", "网络", "Network");
             A("settings.tabNotify", "通知", "Notifications");
             A("settings.tabAbout", "关于", "About");
-            A("settings.frequency", "检查频率", "Check frequency");
-            A("settings.interval", "自动检查间隔", "Check interval");
+            A("settings.frequency", "默认检查频率", "Default check frequency");
+            A("settings.interval", "默认检查间隔", "Default interval");
             A("settings.custom", "自定义", "Custom");
             A("settings.minutes", "分钟", "minutes");
-            A("settings.freqHint", "默认每 10 分钟检查一次。频率越高越及时，但会消耗更多 GitHub API 配额。", "Checks every 10 minutes by default. More frequent checks are more responsive but use more GitHub API quota.");
+            A("settings.freqHint", "未单独设置检查频率的仓库使用该默认值。默认 1 小时；频率越高越及时，但会消耗更多 GitHub API 配额。", "Repositories without their own interval use this default. The default is 1 hour; more frequent checks are more responsive but use more GitHub API quota.");
             A("settings.startup", "启动与关闭", "Startup and closing");
             A("settings.autoStart", "开机自动启动", "Start with Windows");
             A("settings.checkOnStartup", "启动时立即检查一次", "Check once at startup");
@@ -247,6 +248,8 @@ namespace GitHubReleaseMonitor
             A("add.urlHint", "支持粘贴 https://github.com/owner/repo，或直接输入 owner/repo。", "Paste https://github.com/owner/repo, or simply enter owner/repo.");
             A("add.prerelease", "包含预发布版本（Pre-release）", "Include pre-releases");
             A("add.notify", "有新版本时发送托盘通知", "Show a tray notification for new releases");
+            A("add.interval", "检查频率", "Check frequency");
+            A("add.intervalDefault", "使用默认（{0}）", "Use default ({0})");
             A("add.baselineAdd", "首次添加会记录当前最新版本作为基线，不会立即提醒。", "The current latest release is recorded as the baseline, so no alert is sent immediately.");
             A("add.baselineEdit", "修改仓库地址会重置已读基线；仅修改名称不会影响监听记录。", "Changing the repository URL resets the read baseline. Renaming only does not affect monitoring.");
             A("add.verifying", "验证中…", "Verifying…");

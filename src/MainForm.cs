@@ -60,6 +60,8 @@ namespace GitHubReleaseMonitor
         private bool _checking;
         private bool _paused;
         private bool _checkOnFinish;
+        private bool _startupCheckAll;
+        private int _checkingCount;
         private bool _loaded;
         private bool _layingOutCards;
         private bool _wasMinimized;
@@ -72,6 +74,7 @@ namespace GitHubReleaseMonitor
 
         private DateTime _nextCheckAt = DateTime.MinValue;
         private DateTime _lastCheckAt = DateTime.MinValue;
+        private readonly DateTime _sessionStart = DateTime.Now;
         private int _apiLimit = -1;
         private int _apiRemaining = -1;
         private long _apiResetUnix;
@@ -422,6 +425,7 @@ namespace GitHubReleaseMonitor
 
             if (_config.Settings.CheckOnStartup && EnabledRepoCount() > 0 && !_paused)
             {
+                _startupCheckAll = true;
                 _nextCheckAt = DateTime.Now.AddSeconds(2);
             }
             else
@@ -764,6 +768,7 @@ namespace GitHubReleaseMonitor
                 RepoCard card = new RepoCard(repo);
                 card.ActionRequested += OnCardActionRequested;
                 card.ToggleChanged += OnCardToggleChanged;
+                card.RefreshEnabled = !_checking;
                 _cards[repo.Id] = card;
                 _listPanel.Controls.Add(card);
             }
@@ -1016,8 +1021,8 @@ namespace GitHubReleaseMonitor
             }
             else if (_checking)
             {
-                int enabled = EnabledRepoCount();
-                subtitle = L10n.F(enabled == 1 ? "header.checkingOne" : "header.checking", enabled);
+                int count = _checkingCount > 0 ? _checkingCount : EnabledRepoCount();
+                subtitle = L10n.F(count == 1 ? "header.checkingOne" : "header.checking", count);
             }
             else if (_paused)
             {
@@ -1191,15 +1196,93 @@ namespace GitHubReleaseMonitor
             if (!_loaded || _exiting) return;
             if (!_checking && !_paused && EnabledRepoCount() > 0 && DateTime.Now >= _nextCheckAt)
             {
-                StartCheck(false);
+                if (_startupCheckAll)
+                {
+                    _startupCheckAll = false;
+                    StartCheck(true);
+                }
+                else
+                {
+                    StartDueCheck();
+                }
                 return;
             }
             UpdateStatusBar();
         }
 
+        private int EffectiveIntervalMinutes(RepoConfig repo)
+        {
+            if (repo != null && repo.IntervalMinutes >= 1 && repo.IntervalMinutes <= 1440)
+            {
+                return repo.IntervalMinutes;
+            }
+            int fallback = _config.Settings.IntervalMinutes;
+            return fallback >= 1 && fallback <= 1440 ? fallback : 60;
+        }
+
+        private DateTime GetRepoDueAt(RepoConfig repo)
+        {
+            int interval = EffectiveIntervalMinutes(repo);
+            DateTime utc;
+            if (!TimeText.TryParseUtc(repo.LastCheckedAt, out utc))
+            {
+                return _sessionStart.AddMinutes(interval);
+            }
+            DateTime due = utc.ToLocalTime().AddMinutes(interval);
+            if (due < _sessionStart)
+            {
+                // Do not fire an immediate backlog check on startup when
+                // "Check once at startup" is disabled.
+                due = _sessionStart.AddMinutes(interval);
+            }
+            return due;
+        }
+
         private void ScheduleNext()
         {
-            _nextCheckAt = DateTime.Now.AddMinutes(Math.Max(1, _config.Settings.IntervalMinutes));
+            DateTime next = DateTime.MaxValue;
+            foreach (RepoConfig repo in _config.Repos)
+            {
+                if (repo == null || !repo.Enabled) continue;
+                DateTime due = GetRepoDueAt(repo);
+                if (due < next) next = due;
+            }
+            _nextCheckAt = next == DateTime.MaxValue ? DateTime.MinValue : next;
+        }
+
+        private static CheckTarget CreateTarget(RepoConfig repo)
+        {
+            CheckTarget target = new CheckTarget();
+            target.RepoId = repo.Id;
+            target.Owner = repo.Owner;
+            target.Repo = repo.Repo;
+            target.IncludePrerelease = repo.IncludePrerelease;
+            return target;
+        }
+
+        private void StartDueCheck()
+        {
+            if (_checking) return;
+
+            DateTime now = DateTime.Now;
+            List<CheckTarget> targets = new List<CheckTarget>();
+            foreach (RepoConfig repo in _config.Repos)
+            {
+                if (repo == null || !repo.Enabled) continue;
+                if (GetRepoDueAt(repo) <= now)
+                {
+                    targets.Add(CreateTarget(repo));
+                }
+            }
+
+            if (targets.Count == 0)
+            {
+                ScheduleNext();
+                UpdateStatusBar();
+                return;
+            }
+
+            BeginCheck(targets);
         }
 
         private void StartCheck(bool manual)
@@ -1209,13 +1292,8 @@ namespace GitHubReleaseMonitor
             List<CheckTarget> targets = new List<CheckTarget>();
             foreach (RepoConfig repo in _config.Repos)
             {
-                if (!repo.Enabled) continue;
-                CheckTarget target = new CheckTarget();
-                target.RepoId = repo.Id;
-                target.Owner = repo.Owner;
-                target.Repo = repo.Repo;
-                target.IncludePrerelease = repo.IncludePrerelease;
-                targets.Add(target);
+                if (repo == null || !repo.Enabled) continue;
+                targets.Add(CreateTarget(repo));
             }
 
             if (targets.Count == 0)
@@ -1224,7 +1302,26 @@ namespace GitHubReleaseMonitor
                 return;
             }
 
+            BeginCheck(targets);
+        }
+
+        private void RefreshRepo(RepoConfig repo)
+        {
+            if (repo == null || _checking) return;
+
+            List<CheckTarget> targets = new List<CheckTarget>();
+            targets.Add(CreateTarget(repo));
+            BeginCheck(targets);
+        }
+
+        private void BeginCheck(List<CheckTarget> targets)
+        {
+            if (_checking || targets == null || targets.Count == 0) return;
+
             _checking = true;
+            _checkingCount = targets.Count;
+            _startupCheckAll = false;
+            SetCardsRefreshEnabled(false);
             UpdateHeader();
             UpdateStatusBar();
             UpdateTray();
@@ -1260,9 +1357,19 @@ namespace GitHubReleaseMonitor
             });
         }
 
+        private void SetCardsRefreshEnabled(bool enabled)
+        {
+            foreach (RepoCard card in _cards.Values)
+            {
+                card.RefreshEnabled = enabled;
+            }
+        }
+
         private void FinishCheck(CheckSummary summary)
         {
             _checking = false;
+            _checkingCount = 0;
+            SetCardsRefreshEnabled(true);
             _lastCheckAt = DateTime.Now;
 
             if (summary == null) summary = new CheckSummary();
@@ -1478,6 +1585,9 @@ namespace GitHubReleaseMonitor
             RepoConfig repo = card.Repo;
             switch (action)
             {
+                case RepoCardAction.Refresh:
+                    RefreshRepo(repo);
+                    break;
                 case RepoCardAction.OpenRelease:
                     OpenRelease(repo);
                     break;
@@ -1562,6 +1672,7 @@ namespace GitHubReleaseMonitor
                 repo.Repo = dialog.ResultRepo;
                 repo.IncludePrerelease = dialog.ResultIncludePrerelease;
                 repo.Notify = dialog.ResultNotify;
+                repo.IntervalMinutes = dialog.ResultIntervalMinutes;
                 repo.Enabled = true;
                 repo.BaselineInitialized = false;
                 repo.LastStatus = "";
@@ -1594,7 +1705,8 @@ namespace GitHubReleaseMonitor
 
                 try
                 {
-                    ConfigTransfer.Export(dialog.FileName, _config.Repos);
+                    ConfigTransfer.Export(dialog.FileName, _config.Repos,
+                        _config.Settings.IntervalMinutes);
                     Log.Info("导出仓库列表: " + dialog.FileName);
                     MessageBox.Show(this,
                         L10n.F("main.exportDone", _config.Repos.Count, dialog.FileName),
@@ -1623,12 +1735,29 @@ namespace GitHubReleaseMonitor
                 try
                 {
                     ConfigImportResult result = ConfigTransfer.Import(dialog.FileName, _config);
-                    if (result.Added > 0)
+                    if (result.Added > 0 || result.DefaultIntervalChanged)
                     {
                         ConfigStore.Save(_config);
-                        RebuildCards();
-                        UpdateAllChrome();
-                        StartCheckOrDefer();
+                        if (result.Added > 0)
+                        {
+                            RebuildCards();
+                        }
+                        else
+                        {
+                            UpdateAllChrome();
+                        }
+                        if (_paused)
+                        {
+                            _nextCheckAt = DateTime.MinValue;
+                        }
+                        else
+                        {
+                            ScheduleNext();
+                        }
+                        if (result.Added > 0)
+                        {
+                            StartCheckOrDefer();
+                        }
                     }
 
                     Log.Info(string.Format("导入仓库列表: {0}，新增 {1}，重复 {2}，无效 {3}",
@@ -1663,6 +1792,7 @@ namespace GitHubReleaseMonitor
                 repo.Repo = dialog.ResultRepo;
                 repo.IncludePrerelease = dialog.ResultIncludePrerelease;
                 repo.Notify = dialog.ResultNotify;
+                repo.IntervalMinutes = dialog.ResultIntervalMinutes;
 
                 if (slugChanged)
                 {

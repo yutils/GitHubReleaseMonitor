@@ -8,6 +8,7 @@ namespace GitHubReleaseMonitor
 {
     public enum RepoCardAction
     {
+        Refresh,
         OpenRelease,
         Edit,
         Delete,
@@ -27,8 +28,10 @@ namespace GitHubReleaseMonitor
         private readonly RoundedButton _moreButton;
         private readonly ToggleSwitch _enabledSwitch;
         private readonly ToolTip _toolTip;
+        private readonly ContextMenuStrip _menu;
 
         private bool _updatingSwitch;
+        private bool _refreshEnabled = true;
 
         public RepoCard(RepoConfig repo)
         {
@@ -99,6 +102,12 @@ namespace GitHubReleaseMonitor
 
             _toolTip = new ToolTip();
 
+            _menu = new ContextMenuStrip();
+            _menu.Font = Theme.Ui(9F);
+            _menu.ShowImageMargin = false;
+            _menu.Opening += delegate { BuildMenu(); };
+            ContextMenuStrip = _menu;
+
             Controls.Add(_nameLabel);
             Controls.Add(_slugLabel);
             Controls.Add(_metaLabel);
@@ -107,6 +116,14 @@ namespace GitHubReleaseMonitor
             Controls.Add(_openButton);
             Controls.Add(_moreButton);
             Controls.Add(_enabledSwitch);
+
+            // Right-clicking anywhere on the card opens the same menu as the
+            // three-dot button. Left-clicking the row itself intentionally does
+            // nothing; only the Open button and the slug open GitHub.
+            foreach (Control child in Controls)
+            {
+                child.ContextMenuStrip = _menu;
+            }
 
             RefreshView();
         }
@@ -122,6 +139,12 @@ namespace GitHubReleaseMonitor
         public bool SwitchChecked
         {
             get { return _enabledSwitch.Checked; }
+        }
+
+        public bool RefreshEnabled
+        {
+            get { return _refreshEnabled; }
+            set { _refreshEnabled = value; }
         }
 
         public void RefreshView()
@@ -315,9 +338,21 @@ namespace GitHubReleaseMonitor
 
         private void ShowMenu()
         {
-            ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Font = Theme.Ui(9F);
-            menu.ShowImageMargin = false;
+            _menu.Show(_moreButton, new Point(0, _moreButton.Height + Theme.S(2)));
+        }
+
+        private void BuildMenu()
+        {
+            while (_menu.Items.Count > 0)
+            {
+                ToolStripItem old = _menu.Items[0];
+                _menu.Items.RemoveAt(0);
+                old.Dispose();
+            }
+
+            ToolStripMenuItem refresh = new ToolStripMenuItem(L10n.T("card.menuRefresh"));
+            refresh.Enabled = _refreshEnabled;
+            refresh.Click += delegate { Raise(RepoCardAction.Refresh); };
 
             ToolStripMenuItem openRelease = new ToolStripMenuItem(L10n.T("card.menuOpenRelease"));
             openRelease.Enabled = !string.IsNullOrEmpty(_repo.LatestUrl);
@@ -337,36 +372,15 @@ namespace GitHubReleaseMonitor
             delete.ForeColor = Theme.Red;
             delete.Click += delegate { InvokeAfterMenuCloses(RepoCardAction.Delete); };
 
-            menu.Items.Add(openRelease);
-            menu.Items.Add(openRepo);
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(markRead);
-            menu.Items.Add(edit);
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(delete);
-
-            // Disposing inside Closed is too early: WinForms is still finishing
-            // the drop-down close and will touch the menu again. Post the dispose
-            // to the form so it runs after the close has fully completed.
-            menu.Closed += delegate { DisposeMenuLater(menu); };
-            menu.Show(_moreButton, new Point(0, _moreButton.Height + Theme.S(2)));
-        }
-
-        private void DisposeMenuLater(ContextMenuStrip menu)
-        {
-            if (menu == null || menu.IsDisposed) return;
-            Form owner = FindForm();
-            if (owner == null || !owner.IsHandleCreated || owner.IsDisposed) return;
-            try
-            {
-                owner.BeginInvoke((MethodInvoker)delegate
-                {
-                    if (!menu.IsDisposed) menu.Dispose();
-                });
-            }
-            catch (InvalidOperationException)
-            {
-            }
+            _menu.Items.Add(refresh);
+            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(openRelease);
+            _menu.Items.Add(openRepo);
+            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(markRead);
+            _menu.Items.Add(edit);
+            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(delete);
         }
 
         /// <summary>
@@ -395,9 +409,10 @@ namespace GitHubReleaseMonitor
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && _toolTip != null)
+            if (disposing)
             {
-                _toolTip.Dispose();
+                if (_toolTip != null) _toolTip.Dispose();
+                if (_menu != null) _menu.Dispose();
             }
             base.Dispose(disposing);
         }

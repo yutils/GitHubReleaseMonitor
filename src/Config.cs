@@ -12,7 +12,7 @@ namespace GitHubReleaseMonitor
     [DataContract]
     public sealed class AppSettings
     {
-        [DataMember(Name = "intervalMinutes")] public int IntervalMinutes = 10;
+        [DataMember(Name = "intervalMinutes")] public int IntervalMinutes = 60;
         [DataMember(Name = "proxyMode")] public string ProxyMode = "system";
         [DataMember(Name = "proxyAddress")] public string ProxyAddress = "";
         [DataMember(Name = "proxyUsername")] public string ProxyUsername = "";
@@ -57,6 +57,7 @@ namespace GitHubReleaseMonitor
         [DataMember(Name = "enabled")] public bool Enabled = true;
         [DataMember(Name = "includePrerelease")] public bool IncludePrerelease = false;
         [DataMember(Name = "notify")] public bool Notify = true;
+        [DataMember(Name = "intervalMinutes")] public int IntervalMinutes = 0;
         [DataMember(Name = "baselineInitialized")] public bool BaselineInitialized = false;
         [DataMember(Name = "seenReleaseId")] public long SeenReleaseId = 0;
         [DataMember(Name = "latestReleaseId")] public long LatestReleaseId = 0;
@@ -123,7 +124,7 @@ namespace GitHubReleaseMonitor
 
             if (Settings.IntervalMinutes < 1 || Settings.IntervalMinutes > 1440)
             {
-                Settings.IntervalMinutes = 10;
+                Settings.IntervalMinutes = 60;
             }
             if (Settings.ProxyMode != "system" && Settings.ProxyMode != "none" && Settings.ProxyMode != "custom")
             {
@@ -158,6 +159,12 @@ namespace GitHubReleaseMonitor
                 if (repo.LastCheckedAt == null) repo.LastCheckedAt = "";
                 if (repo.LastStatus == null) repo.LastStatus = "";
                 if (repo.LastError == null) repo.LastError = "";
+                // 0 means "use the default interval". Older configs do not have
+                // this field, so they deserialize as 0 and keep using the default.
+                if (repo.IntervalMinutes < 0 || repo.IntervalMinutes > 1440)
+                {
+                    repo.IntervalMinutes = 0;
+                }
                 repo.Owner = repo.Owner.Trim();
                 repo.Repo = repo.Repo.Trim();
                 if (string.IsNullOrEmpty(repo.Owner) || string.IsNullOrEmpty(repo.Repo)) continue;
