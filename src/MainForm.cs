@@ -31,6 +31,7 @@ namespace GitHubReleaseMonitor
         private readonly ContextMenuStrip _sortMenu;
         private readonly RoundedButton _importButton;
         private readonly RoundedButton _exportButton;
+        private readonly RoundedButton _markAllReadButton;
         private readonly RoundedButton _addButton;
         private readonly Panel _listHost;
         private readonly Panel _listPanel;
@@ -188,6 +189,14 @@ namespace GitHubReleaseMonitor
             _exportButton.Size = new Size(68, 32);
             _exportButton.Click += delegate { ExportRepoList(); };
 
+            _markAllReadButton = new RoundedButton();
+            _markAllReadButton.Text = L10n.T("main.markAllRead");
+            _markAllReadButton.Kind = ButtonKind.Secondary;
+            _markAllReadButton.SurfaceColor = Theme.Background;
+            _markAllReadButton.Size = new Size(92, 32);
+            _markAllReadButton.Visible = false;
+            _markAllReadButton.Click += delegate { MarkAllRead(); };
+
             _addButton = new RoundedButton();
             _addButton.Text = L10n.T("common.addRepo");
             _addButton.Kind = ButtonKind.Primary;
@@ -198,6 +207,7 @@ namespace GitHubReleaseMonitor
             _toolbar.Controls.Add(_listTitle);
             _toolbar.Controls.Add(_listCount);
             _toolbar.Controls.Add(_sortButton);
+            _toolbar.Controls.Add(_markAllReadButton);
             _toolbar.Controls.Add(_importButton);
             _toolbar.Controls.Add(_exportButton);
             _toolbar.Controls.Add(_addButton);
@@ -525,10 +535,15 @@ namespace GitHubReleaseMonitor
             _listTitle.Text = L10n.T("main.title");
             _importButton.Text = L10n.T("main.import");
             _exportButton.Text = L10n.T("main.export");
+            _markAllReadButton.Text = L10n.T("main.markAllRead");
+            int markAllWidth = L10n.IsEnglish ? 112 : 92;
+            _markAllReadButton.Width = _loaded ? Theme.S(markAllWidth) : markAllWidth;
             _importButton.AccessibleName = L10n.T("main.importTooltip");
             _exportButton.AccessibleName = L10n.T("main.exportTooltip");
+            _markAllReadButton.AccessibleName = L10n.T("main.markAllReadTooltip");
             _toolTip.SetToolTip(_importButton, L10n.T("main.importTooltip"));
             _toolTip.SetToolTip(_exportButton, L10n.T("main.exportTooltip"));
+            _toolTip.SetToolTip(_markAllReadButton, L10n.T("main.markAllReadTooltip"));
             UpdateSortUi();
             _addButton.Text = L10n.T("common.addRepo");
             int addWidth = L10n.IsEnglish ? 122 : 112;
@@ -739,6 +754,9 @@ namespace GitHubReleaseMonitor
                 _importButton.Width, _importButton.Height);
             _sortButton.SetBounds(_importButton.Left - Theme.S(8) - _sortButton.Width, Theme.S(2),
                 _sortButton.Width, _sortButton.Height);
+            _markAllReadButton.SetBounds(
+                _sortButton.Left - Theme.S(8) - _markAllReadButton.Width, Theme.S(2),
+                _markAllReadButton.Width, _markAllReadButton.Height);
             _listCount.Location = new Point(_listTitle.Right + Theme.S(10), Theme.S(10));
         }
 
@@ -1061,6 +1079,10 @@ namespace GitHubReleaseMonitor
             if (_exportButton != null)
             {
                 _exportButton.Enabled = total > 0;
+            }
+            if (_markAllReadButton != null)
+            {
+                _markAllReadButton.Visible = unread > 0;
             }
         }
 
@@ -1635,6 +1657,25 @@ namespace GitHubReleaseMonitor
             ClearUnread(repo);
             ConfigStore.Save(_config);
             RefreshRepoCard(repo);
+            UpdateAllChrome();
+        }
+
+        private void MarkAllRead()
+        {
+            bool changed = false;
+            foreach (RepoConfig repo in _config.Repos)
+            {
+                if (repo == null || !repo.HasUnread) continue;
+                ClearUnread(repo);
+                changed = true;
+            }
+            if (!changed) return;
+
+            ConfigStore.Save(_config);
+            foreach (RepoCard card in _cards.Values)
+            {
+                card.RefreshView();
+            }
             UpdateAllChrome();
         }
 

@@ -123,6 +123,8 @@ namespace GitHubReleaseMonitor
             A("main.sortAdded", "添加顺序", "Added order");
             A("main.sortTooltip", "排序：{0}", "Sort: {0}");
             A("main.checkNow", "立即检查", "Check now");
+            A("main.markAllRead", "一键已读", "Mark all read");
+            A("main.markAllReadTooltip", "将所有未读版本标记为已读", "Mark all unread releases as read");
             A("main.checkingButton", "检查中…", "Checking…");
             A("main.checkingStatus", "正在检查更新…", "Checking for updates…");
             A("main.pausedStatus", "自动检查已暂停", "Auto check paused");

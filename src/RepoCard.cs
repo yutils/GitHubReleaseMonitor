@@ -285,8 +285,16 @@ namespace GitHubReleaseMonitor
             }
             _nameLabel.SetBounds(Theme.S(20), Theme.S(15), Math.Max(Theme.S(80), nameWidth),
                 Theme.S(25));
-            _slugLabel.SetBounds(Theme.S(20), Theme.S(41),
-                Math.Max(Theme.S(80), _moreButton.Left - Theme.S(20) - Theme.S(12)), Theme.S(19));
+
+            // Only the address text itself opens GitHub. The label used to span
+            // the whole row, so clicking the middle of the card accidentally
+            // opened the repository. Keep the clickable area within the left
+            // third and shrink it to the actual text width.
+            int slugMaxWidth = Math.Max(Theme.S(60), Width / 3 - Theme.S(20));
+            int slugTextWidth = TextRenderer.MeasureText(_slugLabel.Text, _slugLabel.Font).Width +
+                Theme.S(6);
+            int slugWidth = Math.Min(slugMaxWidth, Math.Max(Theme.S(60), slugTextWidth));
+            _slugLabel.SetBounds(Theme.S(20), Theme.S(41), slugWidth, Theme.S(19));
 
             int metaLeft = Theme.S(20);
             if (_versionPill.Visible)
