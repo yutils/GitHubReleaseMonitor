@@ -198,6 +198,9 @@ namespace GitHubReleaseMonitor
         public const int HTCAPTION = 0x2;
         public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
         public const int DWMWCP_ROUND = 2;
+        public const int EM_SETCUEBANNER = 0x1501;
+        public const int GWL_STYLE = -16;
+        public const int ES_CENTER = 0x0001;
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
@@ -216,6 +219,31 @@ namespace GitHubReleaseMonitor
 
         [DllImport("user32.dll")]
         public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")]
+        public static extern IntPtr SendMessageText(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
+        [DllImport("user32.dll")]
+        public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll")]
+        public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        public static void SetCueBanner(IntPtr handle, string text)
+        {
+            if (handle == IntPtr.Zero) return;
+            SendMessageText(handle, EM_SETCUEBANNER, (IntPtr)1, text ?? "");
+        }
+
+        public static void CenterEditText(IntPtr handle)
+        {
+            if (handle == IntPtr.Zero) return;
+            int style = GetWindowLong(handle, GWL_STYLE);
+            if ((style & ES_CENTER) == 0)
+            {
+                SetWindowLong(handle, GWL_STYLE, style | ES_CENTER);
+            }
+        }
 
         [DllImport("user32.dll")]
         public static extern bool DestroyIcon(IntPtr hIcon);

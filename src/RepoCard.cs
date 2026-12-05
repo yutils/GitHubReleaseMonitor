@@ -32,6 +32,8 @@ namespace GitHubReleaseMonitor
 
         private bool _updatingSwitch;
         private bool _refreshEnabled = true;
+        private System.Windows.Forms.Timer _menuRetryTimer;
+        private Point _menuRetryPoint;
 
         public RepoCard(RepoConfig repo)
         {
@@ -106,7 +108,6 @@ namespace GitHubReleaseMonitor
             _menu.Font = Theme.Ui(9F);
             _menu.ShowImageMargin = false;
             _menu.Opening += delegate { BuildMenu(); };
-            ContextMenuStrip = _menu;
 
             Controls.Add(_nameLabel);
             Controls.Add(_slugLabel);
@@ -120,9 +121,15 @@ namespace GitHubReleaseMonitor
             // Right-clicking anywhere on the card opens the same menu as the
             // three-dot button. Left-clicking the row itself intentionally does
             // nothing; only the Open button and the slug open GitHub.
+            //
+            // Handle right-click explicitly instead of assigning ContextMenuStrip
+            // to every child. In an AutoScroll panel, WinForms can swallow the
+            // first right-click after a mouse-wheel scroll, so the menu needed a
+            // second click. MouseUp is reliable and works on every child control.
+            WireContextMenu(this);
             foreach (Control child in Controls)
             {
-                child.ContextMenuStrip = _menu;
+                WireContextMenu(child);
             }
 
             RefreshView();
@@ -346,7 +353,53 @@ namespace GitHubReleaseMonitor
 
         private void ShowMenu()
         {
-            _menu.Show(_moreButton, new Point(0, _moreButton.Height + Theme.S(2)));
+            ShowMenuAt(_moreButton.PointToScreen(
+                new Point(0, _moreButton.Height + Theme.S(2))));
+        }
+
+        private void ShowMenuAt(Point screenPoint)
+        {
+            if (IsDisposed) return;
+
+            _menu.Show(this, PointToClient(screenPoint));
+            if (_menu.Visible) return;
+
+            // Right after a mouse-wheel scroll, WinForms can swallow the first
+            // ContextMenuStrip.Show call. Retry once after the scroll settles.
+            _menuRetryPoint = screenPoint;
+            if (_menuRetryTimer == null)
+            {
+                _menuRetryTimer = new System.Windows.Forms.Timer();
+                _menuRetryTimer.Interval = 300;
+                _menuRetryTimer.Tick += delegate
+                {
+                    _menuRetryTimer.Stop();
+                    if (IsDisposed || _menu.IsDisposed || _menu.Visible) return;
+                    _menu.Show(this, PointToClient(_menuRetryPoint));
+                };
+            }
+            _menuRetryTimer.Stop();
+            _menuRetryTimer.Start();
+        }
+
+        private void WireContextMenu(Control control)
+        {
+            control.MouseUp += delegate(object sender, MouseEventArgs e)
+            {
+                if (e.Button != MouseButtons.Right) return;
+                Point point = Cursor.Position;
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        if (!IsDisposed) ShowMenuAt(point);
+                    });
+                }
+                catch (InvalidOperationException)
+                {
+                    ShowMenuAt(point);
+                }
+            };
         }
 
         private void BuildMenu()
@@ -421,6 +474,7 @@ namespace GitHubReleaseMonitor
             {
                 if (_toolTip != null) _toolTip.Dispose();
                 if (_menu != null) _menu.Dispose();
+                if (_menuRetryTimer != null) _menuRetryTimer.Dispose();
             }
             base.Dispose(disposing);
         }

@@ -125,6 +125,10 @@ namespace GitHubReleaseMonitor
             A("main.checkNow", "立即检查", "Check now");
             A("main.markAllRead", "一键已读", "Mark all read");
             A("main.markAllReadTooltip", "将所有未读版本标记为已读", "Mark all unread releases as read");
+            A("main.searchPlaceholder", "搜索仓库…", "Search repos…");
+            A("main.searchTooltip", "按名称或 owner/repo 搜索", "Search by name or owner/repo");
+            A("main.searchCount", "找到 {0} / {1} 个仓库", "{0} of {1} repositories");
+            A("main.noSearchResults", "没有匹配的仓库", "No matching repositories");
             A("main.checkingButton", "检查中…", "Checking…");
             A("main.checkingStatus", "正在检查更新…", "Checking for updates…");
             A("main.pausedStatus", "自动检查已暂停", "Auto check paused");

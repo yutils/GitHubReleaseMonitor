@@ -27,6 +27,7 @@ namespace GitHubReleaseMonitor
         private readonly Panel _toolbar;
         private readonly Label _listTitle;
         private readonly Label _listCount;
+        private readonly TextBox _searchBox;
         private readonly RoundedButton _sortButton;
         private readonly ContextMenuStrip _sortMenu;
         private readonly RoundedButton _importButton;
@@ -36,6 +37,7 @@ namespace GitHubReleaseMonitor
         private readonly Panel _listHost;
         private readonly Panel _listPanel;
         private EmptyView _emptyView;
+        private Label _noResultsLabel;
 
         private readonly Panel _statusBar;
         private readonly Label _statusLabel;
@@ -157,6 +159,27 @@ namespace GitHubReleaseMonitor
             _listCount.ForeColor = Theme.Muted;
             _listCount.Location = new Point(0, 10);
 
+            _searchBox = new TextBox();
+            _searchBox.BorderStyle = BorderStyle.FixedSingle;
+            _searchBox.AutoSize = false;
+            _searchBox.Font = Theme.Ui(9F);
+            _searchBox.BackColor = Color.White;
+            _searchBox.ForeColor = Theme.Text;
+            _searchBox.Size = new Size(120, 21);
+            _searchBox.TextChanged += delegate { OnSearchTextChanged(); };
+            _searchBox.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.KeyCode != Keys.Escape) return;
+                _searchBox.Clear();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            };
+            _searchBox.HandleCreated += delegate
+            {
+                NativeMethods.CenterEditText(_searchBox.Handle);
+                UpdateSearchCue();
+            };
+
             _sortButton = new RoundedButton();
             _sortButton.Text = L10n.T("main.sort");
             _sortButton.Kind = ButtonKind.Secondary;
@@ -206,6 +229,7 @@ namespace GitHubReleaseMonitor
 
             _toolbar.Controls.Add(_listTitle);
             _toolbar.Controls.Add(_listCount);
+            _toolbar.Controls.Add(_searchBox);
             _toolbar.Controls.Add(_sortButton);
             _toolbar.Controls.Add(_markAllReadButton);
             _toolbar.Controls.Add(_importButton);
@@ -224,6 +248,16 @@ namespace GitHubReleaseMonitor
             _listPanel.Resize += delegate { RelayoutCards(); };
 
             _listHost.Controls.Add(_listPanel);
+
+            _noResultsLabel = new Label();
+            _noResultsLabel.Dock = DockStyle.Fill;
+            _noResultsLabel.TextAlign = ContentAlignment.MiddleCenter;
+            _noResultsLabel.Font = Theme.Ui(9F);
+            _noResultsLabel.ForeColor = Theme.Muted;
+            _noResultsLabel.BackColor = Theme.Background;
+            _noResultsLabel.Text = L10n.T("main.noSearchResults");
+            _noResultsLabel.Visible = false;
+            _listHost.Controls.Add(_noResultsLabel);
 
             _content.Controls.Add(_listHost);
             _content.Controls.Add(_toolbar);
@@ -544,6 +578,13 @@ namespace GitHubReleaseMonitor
             _toolTip.SetToolTip(_importButton, L10n.T("main.importTooltip"));
             _toolTip.SetToolTip(_exportButton, L10n.T("main.exportTooltip"));
             _toolTip.SetToolTip(_markAllReadButton, L10n.T("main.markAllReadTooltip"));
+            _searchBox.AccessibleName = L10n.T("main.searchTooltip");
+            _toolTip.SetToolTip(_searchBox, L10n.T("main.searchTooltip"));
+            UpdateSearchCue();
+            if (_noResultsLabel != null)
+            {
+                _noResultsLabel.Text = L10n.T("main.noSearchResults");
+            }
             UpdateSortUi();
             _addButton.Text = L10n.T("common.addRepo");
             int addWidth = L10n.IsEnglish ? 122 : 112;
@@ -754,8 +795,13 @@ namespace GitHubReleaseMonitor
                 _importButton.Width, _importButton.Height);
             _sortButton.SetBounds(_importButton.Left - Theme.S(8) - _sortButton.Width, Theme.S(2),
                 _sortButton.Width, _sortButton.Height);
+            int searchWidth = Theme.S(120);
+            int searchHeight = Theme.S(21);
+            int searchY = _sortButton.Top + (_sortButton.Height - searchHeight) / 2;
+            _searchBox.SetBounds(_sortButton.Left - Theme.S(8) - searchWidth, searchY,
+                searchWidth, searchHeight);
             _markAllReadButton.SetBounds(
-                _sortButton.Left - Theme.S(8) - _markAllReadButton.Width, Theme.S(2),
+                _searchBox.Left - Theme.S(8) - _markAllReadButton.Width, Theme.S(2),
                 _markAllReadButton.Width, _markAllReadButton.Height);
             _listCount.Location = new Point(_listTitle.Right + Theme.S(10), Theme.S(10));
         }
@@ -791,8 +837,16 @@ namespace GitHubReleaseMonitor
                 _listPanel.Controls.Add(card);
             }
 
-            _listPanel.Visible = _config.Repos.Count > 0;
+            _listPanel.Visible = _config.Repos.Count > 0 && _cards.Count > 0;
             if (_emptyView != null) _emptyView.Visible = _config.Repos.Count == 0;
+            if (_noResultsLabel != null)
+            {
+                _noResultsLabel.Visible = _config.Repos.Count > 0 && _cards.Count == 0;
+                if (_noResultsLabel.Visible)
+                {
+                    _noResultsLabel.BringToFront();
+                }
+            }
             RelayoutCards();
             UpdateAllChrome();
         }
@@ -864,7 +918,16 @@ namespace GitHubReleaseMonitor
 
         private List<RepoConfig> GetSortedRepos()
         {
-            List<RepoConfig> repos = new List<RepoConfig>(_config.Repos);
+            List<RepoConfig> repos = new List<RepoConfig>();
+            string query = GetSearchQuery();
+            foreach (RepoConfig repo in _config.Repos)
+            {
+                if (repo == null) continue;
+                if (MatchesSearch(repo, query))
+                {
+                    repos.Add(repo);
+                }
+            }
             string mode = _config.Settings.SortMode;
 
             if (mode == "nameAsc" || mode == "nameDesc")
@@ -897,6 +960,52 @@ namespace GitHubReleaseMonitor
             }
 
             return repos;
+        }
+
+        private string GetSearchQuery()
+        {
+            return _searchBox == null ? "" : _searchBox.Text.Trim();
+        }
+
+        private static bool MatchesSearch(RepoConfig repo, string query)
+        {
+            if (string.IsNullOrEmpty(query)) return true;
+            if (repo == null) return false;
+
+            string haystack = (repo.Name ?? "") + " " + (repo.Owner ?? "") + "/" + (repo.Repo ?? "");
+            string[] terms = query.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string term in terms)
+            {
+                if (haystack.IndexOf(term, StringComparison.CurrentCultureIgnoreCase) < 0)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private int CountFilteredRepos()
+        {
+            string query = GetSearchQuery();
+            int count = 0;
+            foreach (RepoConfig repo in _config.Repos)
+            {
+                if (MatchesSearch(repo, query)) count++;
+            }
+            return count;
+        }
+
+        private void OnSearchTextChanged()
+        {
+            if (!_loaded || _listPanel == null) return;
+            _listPanel.AutoScrollPosition = new Point(0, 0);
+            RebuildCards();
+        }
+
+        private void UpdateSearchCue()
+        {
+            if (_searchBox == null || !_searchBox.IsHandleCreated) return;
+            NativeMethods.SetCueBanner(_searchBox.Handle, L10n.T("main.searchPlaceholder"));
         }
 
         private string GetOrderSignature()
@@ -1067,12 +1176,16 @@ namespace GitHubReleaseMonitor
             {
                 _listCount.Text = "";
             }
-            else if (unread > 0)
+            else if (!string.IsNullOrEmpty(GetSearchQuery()))
             {
-                _listCount.Text = L10n.F(total == 1 ? "main.countUnreadOne" : "main.countUnread", total, unread);
+                int matched = CountFilteredRepos();
+                _listCount.Text = L10n.F("main.searchCount", matched, total);
             }
             else
             {
+                // The header already shows the unread count. Keeping only the
+                // repository total here leaves room for the search box and the
+                // "Mark all read" button in English.
                 _listCount.Text = L10n.F(total == 1 ? "main.countOne" : "main.count", total);
             }
 
