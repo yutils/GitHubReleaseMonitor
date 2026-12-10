@@ -11,7 +11,7 @@ Completely free and open source · [github.com/yutils/GitHubReleaseMonitor](http
 
 A Windows tray utility that watches GitHub releases and notifies you in the bottom-right corner. Single-file exe with no third-party DLLs.
 
-**Current version: v0.0.9** · **Free:** this software is completely free · **Source:** [yutils/GitHubReleaseMonitor](https://github.com/yutils/GitHubReleaseMonitor)
+**Free:** this software is completely free · **Source:** [yutils/GitHubReleaseMonitor](https://github.com/yutils/GitHubReleaseMonitor)
 
 **Language**: click `EN` / `中文` in the top-right corner to switch instantly. Your choice is saved automatically.
 
@@ -65,9 +65,9 @@ A Windows tray utility that watches GitHub releases and notifies you in the bott
 ### Self-update & releases
 
 - On launch, the app checks the latest GitHub release of this project. Connection/API failures are ignored silently.
-- Click the version link at the top-right (`v0.0.9 · Check for updates`), left of the language switch, or use the tray menu to check manually.
+- Click the version link at the top-right, left of the language switch, or use the tray menu to check manually.
 - When a newer release is available, a red dot appears beside the version and on the tray icon; click the version to open the release.
-- Release convention: tag `0.0.9`, release title `v0.0.9`, asset `GitHubReleaseMonitor-v0.0.9.exe`. The app reads the release tag (falling back to the release title) and compares the numeric version.
+- Release convention: use a version number for the tag and release title (`X.Y.Z` / `vX.Y.Z`), and name the asset `GitHubReleaseMonitor-vX.Y.Z.exe`. The app reads the release tag (falling back to the release title) and compares the numeric version.
 - To install an update, exit the running version from the tray first, then launch the newly downloaded exe. The new instance updates the Windows startup entry automatically.
 
 ### Data & security
@@ -92,14 +92,14 @@ Or:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-The version is read from `src/AssemblyInfo.cs`. Output: `dist\GitHubReleaseMonitor-v0.0.9.exe` (single file, no extra DLLs).
+The version is read from `src/AssemblyInfo.cs`. Output: `dist\GitHubReleaseMonitor-<version>.exe` (single file, no extra DLLs).
 
 <a id="zh"></a>
 ## 简体中文
 
 Windows 托盘工具，监听 GitHub 仓库的 Release，有新版本时在屏幕右下角提醒。单文件 exe，无第三方 DLL。
 
-**当前版本：v0.0.9** · **完全免费** · **开源地址：**[yutils/GitHubReleaseMonitor](https://github.com/yutils/GitHubReleaseMonitor)
+**完全免费** · **开源地址：**[yutils/GitHubReleaseMonitor](https://github.com/yutils/GitHubReleaseMonitor)
 
 **切换语言**：点击主界面右上角的 `EN` / `中文` 按钮即可即时切换，设置会自动保存。
 
@@ -156,9 +156,9 @@ Windows 托盘工具，监听 GitHub 仓库的 Release，有新版本时在屏�
 ### 软件更新与发布
 
 - 启动时检查本项目最新的 GitHub Release；连接或 API 失败时静默忽略。
-- 点击右上角语言切换左侧的版本号（`v0.0.9 · 检查更新`）或托盘菜单「检查更新」可手动检查。
+- 点击右上角语言切换左侧的版本号或托盘菜单「检查更新」可手动检查。
 - 发现更高版本时，版本号旁和托盘图标显示小红点；点击版本号打开 Release 页面。
-- 发布约定：tag 使用 `0.0.9`，Release 标题使用 `v0.0.9`，附件使用 `GitHubReleaseMonitor-v0.0.9.exe`。程序读取 tag（tag 无法解析时回退到标题）并比较数字版本。
+- 发布约定：tag 和 Release 标题使用版本号（`X.Y.Z` / `vX.Y.Z`），附件使用 `GitHubReleaseMonitor-vX.Y.Z.exe`。程序读取 tag（tag 无法解析时回退到标题）并比较数字版本。
 - 安装更新时，请先从托盘退出正在运行的旧版本，再启动新下载的 exe；新实例会自动更新开机启动路径。
 
 ### 数据与安全
@@ -183,7 +183,7 @@ build.bat
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-版本号读取自 `src/AssemblyInfo.cs`。产物：`dist\GitHubReleaseMonitor-v0.0.9.exe`（单文件，无额外 DLL）。
+版本号读取自 `src/AssemblyInfo.cs`。产物：`dist\GitHubReleaseMonitor-<version>.exe`（单文件，无额外 DLL）。
 
 ---
 
