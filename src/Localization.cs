@@ -78,10 +78,6 @@ namespace GitHubReleaseMonitor
             A("time.hourAgo", "{0} 小时前", "{0} hour ago");
             A("time.dayAgo", "{0} 天前", "{0} day ago");
             A("time.dueNow", "即将检查", "due now");
-            A("time.inSeconds", "{0} 秒后", "in {0} sec");
-            A("time.inMinutes", "{0} 分钟后", "in {0} min");
-            A("time.inHours", "{0} 小时后", "in {0} hr");
-            A("time.inHoursMinutes", "{0} 小时 {1} 分钟后", "in {0} hr {1} min");
             A("time.intervalMinutes", "{0} 分钟", "{0} min");
             A("time.intervalHours", "{0} 小时", "{0} hr");
             A("time.intervalHoursMinutes", "{0} 小时 {1} 分钟", "{0} hr {1} min");
@@ -130,12 +126,9 @@ namespace GitHubReleaseMonitor
             A("main.searchCount", "找到 {0} / {1} 个仓库", "{0} of {1} repositories");
             A("main.noSearchResults", "没有匹配的仓库", "No matching repositories");
             A("main.checkingButton", "检查中…", "Checking…");
-            A("main.checkingStatus", "正在检查更新…", "Checking for updates…");
             A("main.pausedStatus", "自动检查已暂停", "Auto check paused");
             A("main.noReposStatus", "暂无监听的仓库，点击「添加仓库」开始", "No repositories yet. Click “Add repo” to start.");
             A("main.allPausedStatus", "所有仓库均已暂停监听", "All repositories are paused");
-            A("main.nextStatus", "下次检查 {0}（{1}）", "Next check {0} ({1})");
-            A("main.dueNow", "即将检查", "Check due now");
             A("main.lastStatus", "上次检查 {0}", "Last checked {0}");
             A("main.neverStatus", "尚未检查", "Never checked");
             A("main.apiTooltip", "GitHub API 配额：剩余 {0} / {1}", "GitHub API quota: {0} / {1} remaining");
@@ -170,7 +163,7 @@ namespace GitHubReleaseMonitor
             A("main.listSeparator", "、", ", ");
             A("main.errorTitle", "检查更新失败", "Update check failed");
             A("main.errorOne", "{0}：{1}", "{0}: {1}");
-            A("main.errorMany", "{0} 个仓库检查失败，请打开主界面查看详情。", "{0} repositories failed. Open the main window for details.");
+            A("main.errorMany", "{0} 个仓库检查失败，请检查网络或代理。", "{0} repositories failed. Check your network or proxy.");
             A("main.deleteTitle", "删除仓库", "Delete repository");
             A("main.deleteMessage", "确定要删除「{0}」吗？\r\n\r\n删除后不再检查该仓库的更新。", "Delete “{0}”?\r\n\r\nThis repository will no longer be monitored.");
 
@@ -184,8 +177,16 @@ namespace GitHubReleaseMonitor
             A("card.monitorTooltip", "暂停或恢复监听此仓库", "Pause or resume monitoring");
             A("card.published", "发布于 {0}", "Published {0}");
             A("card.error", "检查失败：{0}", "Check failed: {0}");
+            A("card.checkFailedShort", "检查失败，请检查网络或代理", "Check failed. Check your network or proxy.");
+            A("card.checking", "正在检查…", "Checking…");
+            A("card.queued", "在更新队列中", "Queued for update");
+            A("card.lastSuccess", "上次成功 {0}", "Last success {0}");
+            A("card.lastSuccessNever", "上次成功 —", "Last success —");
+            A("card.nextRefresh", "下次刷新 {0}", "Next refresh {0}");
+            A("card.nextRefreshUnknown", "下次刷新 —", "Next refresh —");
+            A("card.versionOpenHint", "点击打开 Release", "Click to open release");
             A("card.menuRefresh", "立即刷新此仓库", "Refresh this repository now");
-            A("card.menuOpenRelease", "在浏览器中打开 Release", "Open release in browser");
+            A("card.menuOpenReleases", "在浏览器中打开 Releases", "Open releases in browser");
             A("card.menuOpenRepo", "在 GitHub 打开仓库", "Open repository on GitHub");
             A("card.menuMarkRead", "标记为已读", "Mark as read");
             A("card.menuEdit", "编辑仓库…", "Edit repository…");

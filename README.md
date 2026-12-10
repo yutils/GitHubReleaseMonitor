@@ -11,7 +11,7 @@ Completely free and open source · [github.com/yutils/GitHubReleaseMonitor](http
 
 A Windows tray utility that watches GitHub releases and notifies you in the bottom-right corner. Single-file exe with no third-party DLLs.
 
-**Current version: v0.0.8** · **Free:** this software is completely free · **Source:** [yutils/GitHubReleaseMonitor](https://github.com/yutils/GitHubReleaseMonitor)
+**Current version: v0.0.9** · **Free:** this software is completely free · **Source:** [yutils/GitHubReleaseMonitor](https://github.com/yutils/GitHubReleaseMonitor)
 
 **Language**: click `EN` / `中文` in the top-right corner to switch instantly. Your choice is saved automatically.
 
@@ -29,6 +29,7 @@ A Windows tray utility that watches GitHub releases and notifies you in the bott
 - **Proxy**: system proxy (default), direct connection, or an HTTP/HTTPS proxy with optional credentials. Includes a connection test.
 - **GitHub Token**: optional; raises the API limit from 60 to 5,000 requests/hour and enables private repositories.
 - **Tray and startup**: close `×` to the tray; start with Windows and start minimized by default; a second launch restores the existing window.
+- **Per-repository status**: every card always shows its last successful update time and next-refresh countdown. Checking and queued states appear on the card itself, and short failure messages point to network or proxy issues.
 - **Status feedback**: next-check countdown, last check, remaining API quota, errors, and optional failure notifications.
 - **Self-update check**: checks the project's own GitHub release on startup. A red dot appears next to the version when a newer version exists; network failures are silent. Check manually from the top-right version link or the tray menu.
 - **Bilingual UI**: switch between Chinese and English from the top-right corner; all windows, tray menus, and notifications update immediately.
@@ -64,9 +65,9 @@ A Windows tray utility that watches GitHub releases and notifies you in the bott
 ### Self-update & releases
 
 - On launch, the app checks the latest GitHub release of this project. Connection/API failures are ignored silently.
-- Click the version link at the top-right (`v0.0.8 · Check for updates`), left of the language switch, or use the tray menu to check manually.
+- Click the version link at the top-right (`v0.0.9 · Check for updates`), left of the language switch, or use the tray menu to check manually.
 - When a newer release is available, a red dot appears beside the version and on the tray icon; click the version to open the release.
-- Release convention: tag `0.0.8`, release title `v0.0.8`, asset `GitHubReleaseMonitor-v0.0.8.exe`. The app reads the release tag (falling back to the release title) and compares the numeric version.
+- Release convention: tag `0.0.9`, release title `v0.0.9`, asset `GitHubReleaseMonitor-v0.0.9.exe`. The app reads the release tag (falling back to the release title) and compares the numeric version.
 - To install an update, exit the running version from the tray first, then launch the newly downloaded exe. The new instance updates the Windows startup entry automatically.
 
 ### Data & security
@@ -91,14 +92,14 @@ Or:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-The version is read from `src/AssemblyInfo.cs`. Output: `dist\GitHubReleaseMonitor-v0.0.8.exe` (single file, no extra DLLs).
+The version is read from `src/AssemblyInfo.cs`. Output: `dist\GitHubReleaseMonitor-v0.0.9.exe` (single file, no extra DLLs).
 
 <a id="zh"></a>
 ## 简体中文
 
 Windows 托盘工具，监听 GitHub 仓库的 Release，有新版本时在屏幕右下角提醒。单文件 exe，无第三方 DLL。
 
-**当前版本：v0.0.8** · **完全免费** · **开源地址：**[yutils/GitHubReleaseMonitor](https://github.com/yutils/GitHubReleaseMonitor)
+**当前版本：v0.0.9** · **完全免费** · **开源地址：**[yutils/GitHubReleaseMonitor](https://github.com/yutils/GitHubReleaseMonitor)
 
 **切换语言**：点击主界面右上角的 `EN` / `中文` 按钮即可即时切换，设置会自动保存。
 
@@ -116,6 +117,7 @@ Windows 托盘工具，监听 GitHub 仓库的 Release，有新版本时在屏�
 - **代理**：系统代理（默认）、直连或 HTTP/HTTPS 代理（支持账号密码），内置连接测试。
 - **GitHub Token**：可选，用于提升 API 限额（60 → 5000 次/小时）并访问私有仓库。
 - **托盘与自启**：`×` 最小化到托盘；默认开机自启、静默启动；重复启动唤醒已有窗口。
+- **逐仓库状态**：每张卡片始终显示上次成功更新时间与下次刷新倒计时；「正在检查」「在更新队列中」直接显示在对应卡片上，失败提示简化为检查网络或代理。
 - **状态反馈**：检查倒计时、上次检查、API 剩余额度、失败原因；可开启失败通知。
 - **软件自更新检查**：启动时检查本项目 GitHub Release；有新版时版本号旁显示小红点，网络失败静默不提示。可点击右上角版本号或托盘菜单手动检查。
 - **中英文界面**：主界面右上角即时切换，所有窗口、托盘菜单和通知同步切换。
@@ -154,9 +156,9 @@ Windows 托盘工具，监听 GitHub 仓库的 Release，有新版本时在屏�
 ### 软件更新与发布
 
 - 启动时检查本项目最新的 GitHub Release；连接或 API 失败时静默忽略。
-- 点击右上角语言切换左侧的版本号（`v0.0.8 · 检查更新`）或托盘菜单「检查更新」可手动检查。
+- 点击右上角语言切换左侧的版本号（`v0.0.9 · 检查更新`）或托盘菜单「检查更新」可手动检查。
 - 发现更高版本时，版本号旁和托盘图标显示小红点；点击版本号打开 Release 页面。
-- 发布约定：tag 使用 `0.0.8`，Release 标题使用 `v0.0.8`，附件使用 `GitHubReleaseMonitor-v0.0.8.exe`。程序读取 tag（tag 无法解析时回退到标题）并比较数字版本。
+- 发布约定：tag 使用 `0.0.9`，Release 标题使用 `v0.0.9`，附件使用 `GitHubReleaseMonitor-v0.0.9.exe`。程序读取 tag（tag 无法解析时回退到标题）并比较数字版本。
 - 安装更新时，请先从托盘退出正在运行的旧版本，再启动新下载的 exe；新实例会自动更新开机启动路径。
 
 ### 数据与安全
@@ -181,7 +183,7 @@ build.bat
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-版本号读取自 `src/AssemblyInfo.cs`。产物：`dist\GitHubReleaseMonitor-v0.0.8.exe`（单文件，无额外 DLL）。
+版本号读取自 `src/AssemblyInfo.cs`。产物：`dist\GitHubReleaseMonitor-v0.0.9.exe`（单文件，无额外 DLL）。
 
 ---
 

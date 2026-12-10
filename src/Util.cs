@@ -126,20 +126,16 @@ namespace GitHubReleaseMonitor
             return Relative(localTime.ToUniversalTime());
         }
 
-        public static string Countdown(TimeSpan span)
+        public static string CountdownClock(TimeSpan span)
         {
-            if (span.TotalSeconds <= 0) return L10n.T("time.dueNow");
-            if (span.TotalSeconds < 60) return L10n.F("time.inSeconds", (int)Math.Ceiling(span.TotalSeconds));
-            if (span.TotalMinutes < 60) return L10n.F("time.inMinutes", (int)Math.Ceiling(span.TotalMinutes));
-            int hours = (int)Math.Floor(span.TotalHours);
-            int minutes = (int)Math.Ceiling(span.TotalMinutes - hours * 60);
-            if (minutes >= 60)
-            {
-                hours++;
-                minutes = 0;
-            }
-            if (minutes == 0) return L10n.F("time.inHours", hours);
-            return L10n.F("time.inHoursMinutes", hours, minutes);
+            if (span.TotalSeconds <= 0) return "00:00";
+            int total = (int)Math.Ceiling(span.TotalSeconds);
+            int hours = total / 3600;
+            int minutes = (total % 3600) / 60;
+            int seconds = total % 60;
+            return hours > 0
+                ? string.Format("{0}:{1:00}:{2:00}", hours, minutes, seconds)
+                : string.Format("{0:00}:{1:00}", minutes, seconds);
         }
 
         public static string Interval(int minutes)

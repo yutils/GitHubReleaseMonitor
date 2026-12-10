@@ -65,6 +65,13 @@ namespace GitHubReleaseMonitor
         private bool _checkOnFinish;
         private bool _startupCheckAll;
         private int _checkingCount;
+        private readonly Queue<CheckTarget> _checkQueue = new Queue<CheckTarget>();
+        private readonly HashSet<string> _queuedRepoIds = new HashSet<string>();
+        private CheckTarget _activeCheck;
+        private bool _orderDirty;
+        private readonly List<RepoConfig> _batchUpdates = new List<RepoConfig>();
+        private readonly List<RepoConfig> _batchErrors = new List<RepoConfig>();
+        private SearchFocusFilter _searchFocusFilter;
         private bool _loaded;
         private bool _layingOutCards;
         private bool _wasMinimized;
@@ -179,6 +186,8 @@ namespace GitHubReleaseMonitor
                 NativeMethods.CenterEditText(_searchBox.Handle);
                 UpdateSearchCue();
             };
+            _searchFocusFilter = new SearchFocusFilter(this, _searchBox);
+            Application.AddMessageFilter(_searchFocusFilter);
 
             _sortButton = new RoundedButton();
             _sortButton.Text = L10n.T("main.sort");
@@ -832,11 +841,12 @@ namespace GitHubReleaseMonitor
                 RepoCard card = new RepoCard(repo);
                 card.ActionRequested += OnCardActionRequested;
                 card.ToggleChanged += OnCardToggleChanged;
-                card.RefreshEnabled = !_checking;
+                card.RefreshEnabled = !IsRepoBusy(repo.Id);
                 _cards[repo.Id] = card;
                 _listPanel.Controls.Add(card);
             }
 
+            UpdateCardCheckStates();
             _listPanel.Visible = _config.Repos.Count > 0 && _cards.Count > 0;
             if (_emptyView != null) _emptyView.Visible = _config.Repos.Count == 0;
             if (_noResultsLabel != null)
@@ -1209,15 +1219,7 @@ namespace GitHubReleaseMonitor
             _checkButton.Text = _checking ? L10n.T("main.checkingButton") : L10n.T("main.checkNow");
 
             string text;
-            if (_checking)
-            {
-                text = L10n.T("main.checkingStatus");
-                if (_lastCheckAt != DateTime.MinValue)
-                {
-                    text += " · " + L10n.F("main.lastStatus", TimeText.RelativeFromLocal(_lastCheckAt));
-                }
-            }
-            else if (_paused)
+            if (_paused)
             {
                 text = L10n.T("main.pausedStatus");
                 if (_lastCheckAt != DateTime.MinValue)
@@ -1235,14 +1237,11 @@ namespace GitHubReleaseMonitor
             }
             else
             {
-                TimeSpan left = _nextCheckAt - DateTime.Now;
-                string nextPart = left.TotalSeconds <= 0
-                    ? L10n.T("main.dueNow")
-                    : L10n.F("main.nextStatus", _nextCheckAt.ToString("HH:mm"), TimeText.Countdown(left));
-                string lastPart = _lastCheckAt == DateTime.MinValue
+                // 每个仓库卡片已经显示各自的下次刷新倒计时，
+                // 底部只保留整体上次检查时间，避免重复信息。
+                text = _lastCheckAt == DateTime.MinValue
                     ? L10n.T("main.neverStatus")
                     : L10n.F("main.lastStatus", TimeText.RelativeFromLocal(_lastCheckAt));
-                text = nextPart + " · " + lastPart;
             }
             _statusLabel.Text = text;
 
@@ -1342,6 +1341,7 @@ namespace GitHubReleaseMonitor
                 }
                 return;
             }
+            UpdateCardCountdowns();
             UpdateStatusBar();
         }
 
@@ -1414,10 +1414,11 @@ namespace GitHubReleaseMonitor
             {
                 ScheduleNext();
                 UpdateStatusBar();
+                UpdateCardCountdowns();
                 return;
             }
 
-            BeginCheck(targets);
+            EnqueueChecks(targets);
         }
 
         private void StartCheck(bool manual)
@@ -1437,40 +1438,98 @@ namespace GitHubReleaseMonitor
                 return;
             }
 
-            BeginCheck(targets);
+            EnqueueChecks(targets);
         }
 
         private void RefreshRepo(RepoConfig repo)
         {
-            if (repo == null || _checking) return;
+            if (repo == null) return;
+            if (_activeCheck != null && _activeCheck.RepoId == repo.Id) return;
+            if (_queuedRepoIds.Contains(repo.Id)) return;
 
             List<CheckTarget> targets = new List<CheckTarget>();
             targets.Add(CreateTarget(repo));
-            BeginCheck(targets);
+            EnqueueChecks(targets);
         }
 
-        private void BeginCheck(List<CheckTarget> targets)
+        private bool IsRepoBusy(string repoId)
         {
-            if (_checking || targets == null || targets.Count == 0) return;
+            return (_activeCheck != null && _activeCheck.RepoId == repoId) ||
+                _queuedRepoIds.Contains(repoId);
+        }
+
+        /// <summary>
+        /// 将仓库加入更新队列。已有检查在跑时不会阻塞，新的仓库会显示“在更新队列中”，
+        /// 等当前仓库结束后按顺序逐个检查。
+        /// </summary>
+        private void EnqueueChecks(List<CheckTarget> targets)
+        {
+            if (targets == null || targets.Count == 0) return;
+
+            bool added = false;
+            foreach (CheckTarget target in targets)
+            {
+                if (target == null || string.IsNullOrEmpty(target.RepoId)) continue;
+                if (_activeCheck != null && _activeCheck.RepoId == target.RepoId) continue;
+                if (_queuedRepoIds.Contains(target.RepoId)) continue;
+                _checkQueue.Enqueue(target);
+                _queuedRepoIds.Add(target.RepoId);
+                added = true;
+            }
+
+            if (!added)
+            {
+                UpdateAllChrome();
+                return;
+            }
+
+            bool wasIdle = !_checking;
+            if (wasIdle)
+            {
+                _batchUpdates.Clear();
+                _batchErrors.Clear();
+                _orderDirty = false;
+            }
 
             _checking = true;
-            _checkingCount = targets.Count;
             _startupCheckAll = false;
-            SetCardsRefreshEnabled(false);
+            _checkingCount = (_activeCheck != null ? 1 : 0) + _checkQueue.Count;
+            UpdateCardCheckStates();
             UpdateHeader();
             UpdateStatusBar();
             UpdateTray();
 
+            if (wasIdle) StartNextCheck();
+        }
+
+        private void StartNextCheck()
+        {
+            if (_activeCheck != null || _exiting) return;
+            if (_checkQueue.Count == 0)
+            {
+                CompleteCheckSession();
+                return;
+            }
+
+            _activeCheck = _checkQueue.Dequeue();
+            _queuedRepoIds.Remove(_activeCheck.RepoId);
+            _checking = true;
+            _checkingCount = 1 + _checkQueue.Count;
+            UpdateCardCheckStates();
+            UpdateHeader();
+            UpdateStatusBar();
+            UpdateTray();
+
+            CheckTarget target = _activeCheck;
             AppSettings settings = _config.Settings.Clone();
             string token = _config.GithubToken;
-            CheckTarget[] targetArray = targets.ToArray();
 
             ThreadPool.QueueUserWorkItem(delegate
             {
                 CheckSummary summary;
                 try
                 {
-                    summary = CheckRunner.Run(targetArray, settings, token);
+                    summary = CheckRunner.Run(new CheckTarget[] { target }, settings, token);
                 }
                 catch (Exception ex)
                 {
@@ -1483,7 +1542,7 @@ namespace GitHubReleaseMonitor
                     BeginInvoke((MethodInvoker)delegate
                     {
                         if (IsDisposed || Disposing) return;
-                        FinishCheck(summary);
+                        FinishRepoCheck(target, summary);
                     });
                 }
                 catch
@@ -1492,21 +1551,8 @@ namespace GitHubReleaseMonitor
             });
         }
 
-        private void SetCardsRefreshEnabled(bool enabled)
+        private void FinishRepoCheck(CheckTarget target, CheckSummary summary)
         {
-            foreach (RepoCard card in _cards.Values)
-            {
-                card.RefreshEnabled = enabled;
-            }
-        }
-
-        private void FinishCheck(CheckSummary summary)
-        {
-            _checking = false;
-            _checkingCount = 0;
-            SetCardsRefreshEnabled(true);
-            _lastCheckAt = DateTime.Now;
-
             if (summary == null) summary = new CheckSummary();
             if (summary.RateRemaining >= 0)
             {
@@ -1515,17 +1561,15 @@ namespace GitHubReleaseMonitor
                 _apiResetUnix = summary.RateResetUnix;
             }
 
-            List<RepoConfig> updates = new List<RepoConfig>();
-            List<RepoConfig> newErrors = new List<RepoConfig>();
             string orderBefore = GetOrderSignature();
+            RepoConfig checkedRepo = null;
 
             foreach (RepoCheckOutcome outcome in summary.Outcomes)
             {
                 RepoConfig repo = FindRepo(outcome.RepoId);
                 if (repo == null) continue;
 
-                // The repository may have been edited while the check was running.
-                // Do not apply a result that belongs to the old owner/repo.
+                // 仓库可能在检查期间被编辑；旧 owner/repo 的结果直接丢弃。
                 if (!string.Equals(repo.Owner, outcome.Owner, StringComparison.OrdinalIgnoreCase) ||
                     !string.Equals(repo.Repo, outcome.Repo, StringComparison.OrdinalIgnoreCase))
                 {
@@ -1534,33 +1578,67 @@ namespace GitHubReleaseMonitor
 
                 string previousStatus = repo.LastStatus;
                 bool isNew = ApplyOutcome(repo, outcome);
-                if (isNew && repo.Notify && repo.Enabled)
+                if (isNew && repo.Notify && repo.Enabled && !_batchUpdates.Contains(repo))
                 {
-                    updates.Add(repo);
+                    _batchUpdates.Add(repo);
                 }
-                if (repo.LastStatus == "error" && previousStatus != "error" && repo.Enabled)
+                if (repo.LastStatus == "error" && previousStatus != "error" && repo.Enabled &&
+                    !_batchErrors.Contains(repo))
                 {
-                    newErrors.Add(repo);
+                    _batchErrors.Add(repo);
                 }
+                checkedRepo = repo;
             }
 
-            ConfigStore.Save(_config);
             if (!string.Equals(GetOrderSignature(), orderBefore, StringComparison.Ordinal))
             {
-                // A new release changed the requested sort order; rebuild so the
-                // most recently updated repository really moves to the top.
+                _orderDirty = true;
+            }
+
+            if (checkedRepo != null)
+            {
+                ConfigStore.Save(_config);
+            }
+
+            _activeCheck = null;
+            _checking = _checkQueue.Count > 0;
+            _checkingCount = _checkQueue.Count;
+            UpdateCardCheckStates();
+            UpdateHeader();
+            UpdateStatusBar();
+            UpdateTray();
+
+            if (_checkQueue.Count > 0)
+            {
+                StartNextCheck();
+                return;
+            }
+
+            CompleteCheckSession();
+        }
+
+        private void CompleteCheckSession()
+        {
+            _activeCheck = null;
+            _checking = false;
+            _checkingCount = 0;
+            _lastCheckAt = DateTime.Now;
+
+            ConfigStore.Save(_config);
+            if (_orderDirty)
+            {
+                _orderDirty = false;
                 RebuildCards();
             }
             else
             {
-                foreach (RepoCard card in _cards.Values)
-                {
-                    card.RefreshView();
-                }
+                UpdateCardCheckStates();
                 UpdateAllChrome();
             }
 
-            ShowCheckResultBalloon(updates, newErrors);
+            ShowCheckResultBalloon(_batchUpdates, _batchErrors);
+            _batchUpdates.Clear();
+            _batchErrors.Clear();
 
             if (_paused)
             {
@@ -1577,6 +1655,64 @@ namespace GitHubReleaseMonitor
                 _checkOnFinish = false;
                 StartCheck(true);
             }
+        }
+
+        private void UpdateCardCheckStates()
+        {
+            foreach (RepoCard card in _cards.Values)
+            {
+                RepoConfig repo = card.Repo;
+                bool checking = _activeCheck != null && _activeCheck.RepoId == repo.Id;
+                bool queued = _queuedRepoIds.Contains(repo.Id);
+                ApplyCardSchedule(card, repo);
+                card.RefreshEnabled = !checking && !queued;
+                card.SetCheckState(checking, queued);
+            }
+        }
+
+        private void UpdateCardCountdowns()
+        {
+            DateTime now = DateTime.Now;
+            foreach (RepoCard card in _cards.Values)
+            {
+                card.UpdateCountdown(now);
+            }
+        }
+
+        private void ApplyCardSchedule(RepoCard card, RepoConfig repo)
+        {
+            if (card == null || repo == null) return;
+            DateTime lastSuccess = DateTime.MinValue;
+            DateTime utc;
+            if (TimeText.TryParseUtc(repo.LastSuccessAt, out utc))
+            {
+                lastSuccess = utc.ToLocalTime();
+            }
+            card.SetSchedule(lastSuccess, GetRepoDueAt(repo), true);
+        }
+
+        private void RemoveQueuedRepo(string repoId)
+        {
+            if (string.IsNullOrEmpty(repoId) || !_queuedRepoIds.Contains(repoId)) return;
+
+            _queuedRepoIds.Remove(repoId);
+            List<CheckTarget> kept = new List<CheckTarget>();
+            while (_checkQueue.Count > 0)
+            {
+                CheckTarget target = _checkQueue.Dequeue();
+                if (target.RepoId != repoId) kept.Add(target);
+            }
+            foreach (CheckTarget target in kept)
+            {
+                _checkQueue.Enqueue(target);
+            }
+
+            _checkingCount = (_activeCheck != null ? 1 : 0) + _checkQueue.Count;
+            _checking = _activeCheck != null || _checkQueue.Count > 0;
+            UpdateCardCheckStates();
+            UpdateHeader();
+            UpdateStatusBar();
+            UpdateTray();
         }
 
         private bool ApplyOutcome(RepoConfig repo, RepoCheckOutcome outcome)
@@ -1599,6 +1735,7 @@ namespace GitHubReleaseMonitor
             }
 
             repo.LastError = "";
+            repo.LastSuccessAt = outcome.CheckedAtUtc.ToString("o");
 
             if (result.NoRelease || result.Release == null)
             {
@@ -1684,7 +1821,7 @@ namespace GitHubReleaseMonitor
                 string text;
                 if (newErrors.Count == 1)
                 {
-                    text = L10n.F("main.errorOne", newErrors[0].Name, newErrors[0].LastError);
+                    text = L10n.F("main.errorOne", newErrors[0].Name, L10n.T("card.checkFailedShort"));
                 }
                 else
                 {
@@ -1726,6 +1863,9 @@ namespace GitHubReleaseMonitor
                 case RepoCardAction.OpenRelease:
                     OpenRelease(repo);
                     break;
+                case RepoCardAction.OpenReleases:
+                    OpenUrl(repo.ReleasesUrl);
+                    break;
                 case RepoCardAction.OpenRepository:
                     OpenUrl(repo.RepoUrl);
                     break;
@@ -1746,7 +1886,12 @@ namespace GitHubReleaseMonitor
             RepoCard card = sender as RepoCard;
             if (card == null) return;
             card.Repo.Enabled = card.SwitchChecked;
+            if (!card.Repo.Enabled)
+            {
+                RemoveQueuedRepo(card.Repo.Id);
+            }
             ConfigStore.Save(_config);
+            ApplyCardSchedule(card, card.Repo);
             card.RefreshView();
             UpdateAllChrome();
         }
@@ -1953,6 +2098,7 @@ namespace GitHubReleaseMonitor
                     repo.ResetTracking();
                 }
 
+                RemoveQueuedRepo(repo.Id);
                 ConfigStore.Save(_config);
                 RebuildCards();
                 StartCheckOrDefer();
@@ -1968,6 +2114,7 @@ namespace GitHubReleaseMonitor
                 return;
             }
 
+            RemoveQueuedRepo(repo.Id);
             _config.Repos.Remove(repo);
             ConfigStore.Save(_config);
             RebuildCards();
@@ -2148,10 +2295,57 @@ namespace GitHubReleaseMonitor
             }
         }
 
+        private sealed class SearchFocusFilter : IMessageFilter
+        {
+            private readonly MainForm _form;
+            private readonly TextBox _box;
+
+            public SearchFocusFilter(MainForm form, TextBox box)
+            {
+                _form = form;
+                _box = box;
+            }
+
+            public bool PreFilterMessage(ref Message m)
+            {
+                // 左键、右键、中键或拖动标题栏时，只要点在搜索框外就立即失焦。
+                if (m.Msg != 0x0201 && m.Msg != 0x0204 && m.Msg != 0x0207 && m.Msg != 0x00A1)
+                {
+                    return false;
+                }
+                if (_box == null || _box.IsDisposed || !_box.Focused) return false;
+
+                try
+                {
+                    Rectangle bounds = _box.RectangleToScreen(_box.ClientRectangle);
+                    if (bounds.Contains(Cursor.Position)) return false;
+                    if (_form != null && !_form.IsDisposed)
+                    {
+                        _form.BeginInvoke((MethodInvoker)delegate
+                        {
+                            if (!_box.IsDisposed && _box.Focused)
+                            {
+                                _form.ActiveControl = null;
+                            }
+                        });
+                    }
+                }
+                catch
+                {
+                }
+                return false;
+            }
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
+                if (_searchFocusFilter != null)
+                {
+                    Application.RemoveMessageFilter(_searchFocusFilter);
+                    _searchFocusFilter = null;
+                }
                 if (_timer != null) _timer.Dispose();
                 if (_tray != null) _tray.Dispose();
                 if (_trayMenu != null) _trayMenu.Dispose();

@@ -10,10 +10,11 @@ namespace GitHubReleaseMonitor
     {
         Refresh,
         OpenRelease,
+        OpenReleases,
+        OpenRepository,
         Edit,
         Delete,
-        MarkRead,
-        OpenRepository
+        MarkRead
     }
 
     public sealed class RepoCard : Panel
@@ -22,6 +23,7 @@ namespace GitHubReleaseMonitor
         private readonly Label _nameLabel;
         private readonly Label _slugLabel;
         private readonly Label _metaLabel;
+        private readonly Label _scheduleLabel;
         private readonly Pill _versionPill;
         private readonly Pill _newPill;
         private readonly RoundedButton _openButton;
@@ -32,6 +34,11 @@ namespace GitHubReleaseMonitor
 
         private bool _updatingSwitch;
         private bool _refreshEnabled = true;
+        private bool _checking;
+        private bool _queued;
+        private bool _hasSchedule;
+        private DateTime _lastSuccessLocal = DateTime.MinValue;
+        private DateTime _nextDueLocal = DateTime.MinValue;
         private System.Windows.Forms.Timer _menuRetryTimer;
         private Point _menuRetryPoint;
 
@@ -42,7 +49,7 @@ namespace GitHubReleaseMonitor
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor |
                      ControlStyles.ResizeRedraw, true);
             BackColor = Color.Transparent;
-            Height = Theme.S(114);
+            Height = Theme.S(124);
 
             _nameLabel = new Label();
             _nameLabel.AutoSize = false;
@@ -67,9 +74,23 @@ namespace GitHubReleaseMonitor
             _metaLabel.Font = Theme.Ui(8.5F);
             _metaLabel.ForeColor = Theme.Muted;
 
+            _scheduleLabel = new Label();
+            _scheduleLabel.AutoSize = false;
+            _scheduleLabel.AutoEllipsis = true;
+            _scheduleLabel.BackColor = Color.White;
+            _scheduleLabel.Font = Theme.Ui(8F);
+            _scheduleLabel.ForeColor = Theme.Faint;
+
             _versionPill = new Pill();
             _versionPill.Height = Theme.S(21);
             _versionPill.Font = Theme.Ui(8F, FontStyle.Bold);
+            _versionPill.Click += delegate
+            {
+                if (!string.IsNullOrEmpty(_repo.LatestUrl))
+                {
+                    Raise(RepoCardAction.OpenRelease);
+                }
+            };
 
             _newPill = new Pill();
             _newPill.Text = "NEW";
@@ -112,6 +133,7 @@ namespace GitHubReleaseMonitor
             Controls.Add(_nameLabel);
             Controls.Add(_slugLabel);
             Controls.Add(_metaLabel);
+            Controls.Add(_scheduleLabel);
             Controls.Add(_versionPill);
             Controls.Add(_newPill);
             Controls.Add(_openButton);
@@ -205,10 +227,19 @@ namespace GitHubReleaseMonitor
                 statusPart = L10n.T("common.paused");
                 metaColor = Theme.Faint;
             }
+            else if (_checking)
+            {
+                statusPart = L10n.T("card.checking");
+                metaColor = Theme.Accent;
+            }
+            else if (_queued)
+            {
+                statusPart = L10n.T("card.queued");
+                metaColor = Theme.Accent;
+            }
             else if (_repo.LastStatus == "error")
             {
-                statusPart = L10n.F("card.error",
-                    string.IsNullOrEmpty(_repo.LastError) ? L10n.T("common.unknownError") : _repo.LastError);
+                statusPart = L10n.T("card.checkFailedShort");
                 metaColor = Theme.Red;
             }
             else if (unread)
@@ -242,17 +273,85 @@ namespace GitHubReleaseMonitor
             parts.Add(statusPart);
             _metaLabel.Text = string.Join(" · ", parts.ToArray());
             _metaLabel.ForeColor = metaColor;
-            _toolTip.SetToolTip(_metaLabel, _metaLabel.Text);
+            string metaTip = _metaLabel.Text;
+            if (_repo.LastStatus == "error" && !string.IsNullOrEmpty(_repo.LastError))
+            {
+                metaTip = L10n.F("card.error", _repo.LastError);
+            }
+            _toolTip.SetToolTip(_metaLabel, metaTip);
             _toolTip.SetToolTip(_nameLabel, displayName);
 
             _openButton.Enabled = !string.IsNullOrEmpty(_repo.LatestUrl);
             _openButton.Kind = unread ? ButtonKind.Primary : ButtonKind.Secondary;
             _openButton.Text = L10n.T("card.open");
             _toolTip.SetToolTip(_versionPill,
-                hasTag ? (_repo.LatestName + " (" + _repo.LatestTag + ")") : L10n.T("common.versionUnknown"));
+                hasTag
+                    ? _repo.LatestName + " (" + _repo.LatestTag + ")\r\n" + L10n.T("card.versionOpenHint")
+                    : L10n.T("common.versionUnknown"));
+            _versionPill.Cursor = hasTag ? Cursors.Hand : Cursors.Default;
 
             LayoutChildren();
             Invalidate();
+            UpdateScheduleText(DateTime.Now);
+        }
+
+        public void SetCheckState(bool checking, bool queued)
+        {
+            if (_checking == checking && _queued == queued) return;
+            _checking = checking;
+            _queued = queued;
+            RefreshView();
+        }
+
+        public void SetSchedule(DateTime lastSuccessLocal, DateTime nextDueLocal, bool hasSchedule)
+        {
+            _lastSuccessLocal = lastSuccessLocal;
+            _nextDueLocal = nextDueLocal;
+            _hasSchedule = hasSchedule;
+            UpdateScheduleText(DateTime.Now);
+        }
+
+        public void UpdateCountdown(DateTime now)
+        {
+            UpdateScheduleText(now);
+        }
+
+        private void UpdateScheduleText(DateTime now)
+        {
+            if (_scheduleLabel == null) return;
+
+            string last = _lastSuccessLocal == DateTime.MinValue
+                ? L10n.T("card.lastSuccessNever")
+                : L10n.F("card.lastSuccess", FormatStamp(_lastSuccessLocal));
+
+            string next;
+            if (!_repo.Enabled)
+            {
+                next = L10n.T("common.paused");
+            }
+            else if (!_hasSchedule)
+            {
+                next = L10n.T("card.nextRefreshUnknown");
+            }
+            else
+            {
+                TimeSpan left = _nextDueLocal - now;
+                string countdown = left.TotalSeconds <= 0
+                    ? L10n.T("time.dueNow")
+                    : TimeText.CountdownClock(left);
+                next = L10n.F("card.nextRefresh", countdown);
+            }
+
+            string text = last + " · " + next;
+            if (_scheduleLabel.Text != text) _scheduleLabel.Text = text;
+            _toolTip.SetToolTip(_scheduleLabel, text);
+        }
+
+        private static string FormatStamp(DateTime local)
+        {
+            return local.Date == DateTime.Today
+                ? local.ToString("HH:mm")
+                : local.ToString("MM-dd HH:mm");
         }
 
         protected override void OnResize(EventArgs eventargs)
@@ -265,7 +364,7 @@ namespace GitHubReleaseMonitor
         {
             if (_openButton == null || _moreButton == null || _enabledSwitch == null ||
                 _nameLabel == null || _slugLabel == null || _metaLabel == null ||
-                _newPill == null || _versionPill == null)
+                _scheduleLabel == null || _newPill == null || _versionPill == null)
             {
                 return;
             }
@@ -275,7 +374,7 @@ namespace GitHubReleaseMonitor
                 _openButton.Width, _openButton.Height);
             _moreButton.SetBounds(_openButton.Left - Theme.S(8) - _moreButton.Width, Theme.S(17),
                 _moreButton.Width, _moreButton.Height);
-            _enabledSwitch.SetBounds(right - _enabledSwitch.Width, Theme.S(72),
+            _enabledSwitch.SetBounds(right - _enabledSwitch.Width, Theme.S(65),
                 _enabledSwitch.Width, _enabledSwitch.Height);
 
             int actionsLeft = _moreButton.Left;
@@ -306,12 +405,15 @@ namespace GitHubReleaseMonitor
             int metaLeft = Theme.S(20);
             if (_versionPill.Visible)
             {
-                _versionPill.SetBounds(Theme.S(20), Theme.S(74), _versionPill.Width,
+                _versionPill.SetBounds(Theme.S(20), Theme.S(67), _versionPill.Width,
                     _versionPill.Height);
                 metaLeft = _versionPill.Right + Theme.S(10);
             }
-            _metaLabel.SetBounds(metaLeft, Theme.S(75),
+            _metaLabel.SetBounds(metaLeft, Theme.S(68),
                 Math.Max(Theme.S(80), _enabledSwitch.Left - Theme.S(12) - metaLeft), Theme.S(20));
+            _scheduleLabel.SetBounds(Theme.S(20), Theme.S(94),
+                Math.Max(Theme.S(80), _enabledSwitch.Left - Theme.S(12) - Theme.S(20)),
+                Theme.S(16));
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -411,13 +513,15 @@ namespace GitHubReleaseMonitor
                 old.Dispose();
             }
 
-            ToolStripMenuItem refresh = new ToolStripMenuItem(L10n.T("card.menuRefresh"));
-            refresh.Enabled = _refreshEnabled;
+            ToolStripMenuItem refresh = new ToolStripMenuItem();
+            refresh.Text = _checking
+                ? L10n.T("card.checking")
+                : (_queued ? L10n.T("card.queued") : L10n.T("card.menuRefresh"));
+            refresh.Enabled = _refreshEnabled && !_checking && !_queued;
             refresh.Click += delegate { Raise(RepoCardAction.Refresh); };
 
-            ToolStripMenuItem openRelease = new ToolStripMenuItem(L10n.T("card.menuOpenRelease"));
-            openRelease.Enabled = !string.IsNullOrEmpty(_repo.LatestUrl);
-            openRelease.Click += delegate { Raise(RepoCardAction.OpenRelease); };
+            ToolStripMenuItem openReleases = new ToolStripMenuItem(L10n.T("card.menuOpenReleases"));
+            openReleases.Click += delegate { Raise(RepoCardAction.OpenReleases); };
 
             ToolStripMenuItem openRepo = new ToolStripMenuItem(L10n.T("card.menuOpenRepo"));
             openRepo.Click += delegate { Raise(RepoCardAction.OpenRepository); };
@@ -435,7 +539,7 @@ namespace GitHubReleaseMonitor
 
             _menu.Items.Add(refresh);
             _menu.Items.Add(new ToolStripSeparator());
-            _menu.Items.Add(openRelease);
+            _menu.Items.Add(openReleases);
             _menu.Items.Add(openRepo);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(markRead);

@@ -70,6 +70,7 @@ namespace GitHubReleaseMonitor
         [DataMember(Name = "unreadName")] public string UnreadName = "";
         [DataMember(Name = "unreadUrl")] public string UnreadUrl = "";
         [DataMember(Name = "lastCheckedAt")] public string LastCheckedAt = "";
+        [DataMember(Name = "lastSuccessAt")] public string LastSuccessAt = "";
         [DataMember(Name = "lastStatus")] public string LastStatus = "";
         [DataMember(Name = "lastError")] public string LastError = "";
 
@@ -81,6 +82,11 @@ namespace GitHubReleaseMonitor
         public string RepoUrl
         {
             get { return "https://github.com/" + Slug; }
+        }
+
+        public string ReleasesUrl
+        {
+            get { return RepoUrl + "/releases"; }
         }
 
         public bool HasUnread
@@ -102,6 +108,7 @@ namespace GitHubReleaseMonitor
             UnreadName = "";
             UnreadUrl = "";
             LastCheckedAt = "";
+            LastSuccessAt = "";
             LastStatus = "";
             LastError = "";
         }
@@ -157,8 +164,17 @@ namespace GitHubReleaseMonitor
                 if (repo.UnreadName == null) repo.UnreadName = "";
                 if (repo.UnreadUrl == null) repo.UnreadUrl = "";
                 if (repo.LastCheckedAt == null) repo.LastCheckedAt = "";
+                if (repo.LastSuccessAt == null) repo.LastSuccessAt = "";
                 if (repo.LastStatus == null) repo.LastStatus = "";
                 if (repo.LastError == null) repo.LastError = "";
+                // 旧配置没有单独记录成功时间，用上次检查时间补齐可显示的历史。
+                if (string.IsNullOrEmpty(repo.LastSuccessAt) &&
+                    !string.IsNullOrEmpty(repo.LastCheckedAt) &&
+                    !string.IsNullOrEmpty(repo.LastStatus) &&
+                    repo.LastStatus != "error")
+                {
+                    repo.LastSuccessAt = repo.LastCheckedAt;
+                }
                 // 0 means "use the default interval". Older configs do not have
                 // this field, so they deserialize as 0 and keep using the default.
                 if (repo.IntervalMinutes < 0 || repo.IntervalMinutes > 1440)
